@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Instala e liga o serviço systemd --user, com o node e a pasta do projeto desta máquina.
+# Instala o serviço systemd --user (sem ligar junto com o notebook) e o atalho "Filmes na TV",
+# que liga e desliga o app com um clique.
+# Use --auto para o app ligar sozinho sempre que você fizer login.
 set -euo pipefail
 
 project="$(cd "$(dirname "$0")/.." && pwd)"
@@ -18,9 +20,36 @@ mkdir -p "$unit_dir"
 sed -e "s|^WorkingDirectory=.*|WorkingDirectory=$project|" \
     -e "s|^ExecStart=.*|ExecStart=$node_bin $project/src/server/index.js $project/config.json|" \
     "$project/deploy/filmes-tv.service" > "$unit_dir/filmes-tv.service"
-
 systemctl --user daemon-reload
-systemctl --user enable --now filmes-tv
-systemctl --user restart filmes-tv
-echo "Serviço instalado: $unit_dir/filmes-tv.service"
-echo "Para ligar junto com o notebook, mesmo sem fazer login, rode: sudo loginctl enable-linger $USER"
+
+if [ "${1:-}" = "--auto" ]; then
+  systemctl --user enable --now filmes-tv
+  echo "O app vai ligar sozinho a cada login."
+else
+  systemctl --user disable filmes-tv 2>/dev/null || true
+fi
+
+# Atalho no menu de aplicativos e na área de trabalho.
+launcher="[Desktop Entry]
+Type=Application
+Name=Filmes na TV
+Comment=Liga ou desliga o player de filmes para a TV
+Exec=$project/deploy/filmes-tv-toggle.sh
+Icon=video-display
+Terminal=false
+Categories=AudioVideo;Video;"
+apps="$HOME/.local/share/applications"
+mkdir -p "$apps"
+printf '%s\n' "$launcher" > "$apps/filmes-tv.desktop"
+desktop="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
+if [ -d "$desktop" ]; then
+  printf '%s\n' "$launcher" > "$desktop/filmes-tv.desktop"
+  chmod +x "$desktop/filmes-tv.desktop"
+  # XFCE só executa atalhos marcados como confiáveis.
+  if command -v gio >/dev/null; then
+    gio set "$desktop/filmes-tv.desktop" metadata::xfce-exe-checksum \
+      "$(sha256sum "$desktop/filmes-tv.desktop" | cut -d' ' -f1)" 2>/dev/null || true
+    gio set "$desktop/filmes-tv.desktop" metadata::trusted true 2>/dev/null || true
+  fi
+fi
+echo "Pronto. Use o ícone \"Filmes na TV\" (área de trabalho ou menu) para ligar e desligar."

@@ -10,8 +10,8 @@ Player leve para assistir, numa TV Samsung (BE32T-B, Tizen, navegador), os filme
 ## Onde paramos (2026-11-30)
 
 - O app roda **neste notebook Linux** (IP 10.0.0.5). A TV é Tizen 5.5, Samsung Browser 3.0 (Chrome 94).
-- Tasks 1 a 11 implementadas, com commit e push. O serviço `systemd --user` `filmes-tv` já está instalado e rodando (`deploy/install-service.sh`); o node vem do nvm.
+- Tasks 1 a 11 implementadas, revisadas e testadas na TV e no celular pelo usuário (tudo funcionou).
+- O serviço `systemd --user` `filmes-tv` está instalado mas **não** liga com o notebook (o usuário não quer). Ele liga e desliga pelo ícone "Filmes na TV" (`deploy/filmes-tv-toggle.sh`), criado por `deploy/install-service.sh`. O node vem do nvm.
 - Decisões do spike (`docs/spike-results.md`): `.avi` fica fora da lista; setas, OK e Voltar não chegam à página, então a TV usa o cursor do navegador, e no filme o verde abre as legendas e o amarelo sai.
-- **Pendente com o usuário:** verificação manual na TV e no celular (Task 9 Step 5, Task 10 Step 2), `sudo loginctl enable-linger jose` e o teste de reinício (Task 11 Step 3).
 - Filme real para teste: `~/Desktop/filmes/A Fistful Of Dollars (1964) [BluRay] [1080p] [YTS.AM]/` (mp4 + srt).
 - Depois de mudar código do servidor: `systemctl --user restart filmes-tv`.

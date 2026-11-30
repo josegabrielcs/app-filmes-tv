@@ -75,14 +75,17 @@ ip link
 
 É o número depois de `link/ether`, na placa sem fio (o nome costuma começar com `wl`, como `wlp2s0`).
 
-### 6. Ligar sozinho com o notebook
+### 6. Ligar e desligar com um clique
 
-Para não precisar rodar `npm start` toda vez, instale o serviço do systemd (do seu usuário, sem `sudo`):
+Para não precisar abrir o terminal e rodar `npm start`, instale o serviço e o atalho:
 
 ```bash
 ./deploy/install-service.sh
-sudo loginctl enable-linger $USER   # liga o serviço no boot, mesmo antes do login
 ```
+
+Isso cria o ícone **"Filmes na TV"** na área de trabalho e no menu de aplicativos. Um clique liga o app e mostra uma notificação com os endereços da TV e do celular; outro clique desliga. O app **não** liga sozinho com o notebook.
+
+Se preferir que ele ligue sozinho a cada login, use `./deploy/install-service.sh --auto`. Para ligar já no boot, antes mesmo do login, rode também `sudo loginctl enable-linger $USER`.
 
 O script usa o `node` que estiver no seu PATH (inclusive o do nvm) e a pasta onde o projeto está. Se trocar a versão do Node (no nvm, por exemplo), rode o script de novo. Comandos úteis:
 

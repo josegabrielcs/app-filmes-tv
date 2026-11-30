@@ -367,7 +367,7 @@ test('formatTime', ...)                         // 59 → '0:59'; 3723 → '1:02
 - [x] **Step 2: Rodar** `npm test`. Expected: FAIL.
 - [x] **Step 3: Implementar `cues.js`**, depois `index.html`/`tv.css`/`tv.js` conforme o comportamento acima. JS compatível com o navegador da TV (Tizen ~2020: ES2017; nada de `?.`/`??` nas páginas da TV).
 - [x] **Step 4: Rodar** `npm test`. Expected: PASS.
-- [ ] **Step 5: Verificação manual na TV:** escolher um filme só pelo controle, testar a legenda, pausar, avançar, trocar de legenda, sair. Recarregar a página no meio do filme. Expected: tudo responde rápido e, depois de recarregar, o filme volta na mesma posição.
+- [x] **Step 5: Verificação manual na TV:** escolher um filme só pelo controle, testar a legenda, pausar, avançar, trocar de legenda, sair. Recarregar a página no meio do filme. Expected: tudo responde rápido e, depois de recarregar, o filme volta na mesma posição.
 - [x] **Step 6: Commit** `feat: tela da TV`
 
 ---
@@ -388,7 +388,7 @@ Comportamento:
 - Layout para tela de celular, com alvos de toque de no mínimo 48 px.
 
 - [x] **Step 1: Implementar** conforme o comportamento acima.
-- [ ] **Step 2: Verificação manual** com a TV e o celular juntos: escolher o filme no celular e ver a TV tocar; pausar no controle da TV e ver o celular mostrar pausado; ajustar o atraso +0,5 s e ver a legenda mudar; parar, reabrir e ver "Continuar de …" com a mesma legenda e o mesmo atraso. Desligar a TV antes e ver o aviso "TV não conectada".
+- [x] **Step 2: Verificação manual** com a TV e o celular juntos: escolher o filme no celular e ver a TV tocar; pausar no controle da TV e ver o celular mostrar pausado; ajustar o atraso +0,5 s e ver a legenda mudar; parar, reabrir e ver "Continuar de …" com a mesma legenda e o mesmo atraso. Desligar a TV antes e ver o aviso "TV não conectada".
 - [x] **Step 3: Commit** `feat: controle pelo celular`
 
 ---
@@ -400,5 +400,5 @@ Comportamento:
 
 - [x] **Step 1: Escrever o `README.md`** (pt-BR): instalar o Node ≥ 20 e o ffmpeg (`sudo apt install nodejs ffmpeg`, com nota sobre o NodeSource se a versão da distro for antiga), `npm install`, criar o `config.json`, `npm start`, liberar o firewall (`sudo ufw allow 8080/tcp` se o `ufw` estiver ativo), como reservar um IP fixo para o notebook no roteador (reserva DHCP pelo MAC; o MAC aparece em `ip link`), salvar `http://<ip>:8080/tv` como favorito na TV, abrir o QR no celular e "adicionar à tela inicial". Também como manter o notebook acordado com a tampa fechada (`HandleLidSwitch=ignore`, opcional).
 - [x] **Step 2: Escrever `deploy/filmes-tv.service`** (systemd `--user`: `ExecStart=/usr/bin/env node %h/app-filmes-tv/src/server/index.js %h/app-filmes-tv/config.json`, `Restart=on-failure`, `WantedBy=default.target`), com as instruções no README (`systemctl --user enable --now filmes-tv`, `loginctl enable-linger`).
-- [ ] **Step 3: Verificação no notebook Linux:** seguir o README do zero num clone limpo. Expected: depois de reiniciar o notebook, `http://<ip>:8080/tv` abre na TV sem rodar nada manualmente.
+- [x] **Step 3: Verificação no notebook Linux:** (alterado a pedido do usuário: o app liga pelo ícone "Filmes na TV", não no boot) seguir o README do zero num clone limpo. Expected: depois de reiniciar o notebook, `http://<ip>:8080/tv` abre na TV sem rodar nada manualmente.
 - [x] **Step 4: Commit** `docs: instalação no Linux e serviço systemd`
