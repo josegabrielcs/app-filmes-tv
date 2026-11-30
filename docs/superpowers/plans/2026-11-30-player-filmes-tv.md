@@ -20,7 +20,7 @@
 - Ajuste de atraso da legenda em passos de **±0,5 s**.
 - Progresso: um filme conta como assistido (posição apagada) quando `position / duration >= 0.95`. A posição, a legenda escolhida e o atraso são lembrados por filme.
 - Textos da interface em **português do Brasil**.
-- Extensões de vídeo (sem diferenciar maiúsculas/minúsculas): `.mp4 .mkv .avi .m4v .webm .mov`.
+- Extensões de vídeo (sem diferenciar maiúsculas/minúsculas): `.mp4 .mkv .m4v .webm .mov`. O `.avi` fica de fora: o XviD não toca na TV (spike, Task 1), e o usuário decidiu esconder da lista.
 
 ## Review Focus
 
@@ -77,13 +77,13 @@ Objetivo: responder aos 4 riscos do spec **antes** de construir o resto. Sem tes
 **Files:**
 - Create: `spike/spike-server.mjs`, `spike/tv-test.html`, `docs/spike-results.md`
 
-- [ ] **Step 1: Escrever `spike/spike-server.mjs`.** Uso: `node spike/spike-server.mjs <pasta-com-videos> [porta=8080]`. Ele serve `tv-test.html` em `/`, lista os vídeos da pasta em `/list` (JSON com nomes), serve `/v/<nome>` com suporte a `Range` (206 + `Content-Range`, `Content-Type` por extensão: mp4→`video/mp4`, mkv→`video/x-matroska`, webm→`video/webm`, avi→`video/x-msvideo`, mov→`video/quicktime`, m4v→`video/mp4`) e recebe `POST /log` imprimindo o corpo no terminal. Ao iniciar, imprime os IPs locais (`os.networkInterfaces()`, IPv4 não interno).
-- [ ] **Step 2: Escrever `spike/tv-test.html`.** Uma lista de botões, um por vídeo; ao clicar, toca no `<video>`. Um botão "Tela cheia" que chama `requestFullscreen()`/`webkitRequestFullscreen()`. Um painel que mostra cada `keydown` (`key`, `keyCode`) e o envia para `/log`. Os eventos `error`/`playing` do vídeo também vão para `/log`. Também chama `tizen.tvinputdevice` se existir (registrar `MediaPlayPause`) e loga se existe ou não.
-- [ ] **Step 3: Rodar no notebook Linux** com uma pasta contendo pelo menos um `.mp4`, um `.mkv` e, se houver, um `.avi`. Abrir `http://<ip>:8080` no navegador da TV.
+- [x] **Step 1: Escrever `spike/spike-server.mjs`.** Uso: `node spike/spike-server.mjs <pasta-com-videos> [porta=8080]`. Ele serve `tv-test.html` em `/`, lista os vídeos da pasta em `/list` (JSON com nomes), serve `/v/<nome>` com suporte a `Range` (206 + `Content-Range`, `Content-Type` por extensão: mp4→`video/mp4`, mkv→`video/x-matroska`, webm→`video/webm`, avi→`video/x-msvideo`, mov→`video/quicktime`, m4v→`video/mp4`) e recebe `POST /log` imprimindo o corpo no terminal. Ao iniciar, imprime os IPs locais (`os.networkInterfaces()`, IPv4 não interno).
+- [x] **Step 2: Escrever `spike/tv-test.html`.** Uma lista de botões, um por vídeo; ao clicar, toca no `<video>`. Um botão "Tela cheia" que chama `requestFullscreen()`/`webkitRequestFullscreen()`. Um painel que mostra cada `keydown` (`key`, `keyCode`) e o envia para `/log`. Os eventos `error`/`playing` do vídeo também vão para `/log`. Também chama `tizen.tvinputdevice` se existir (registrar `MediaPlayPause`) e loga se existe ou não.
+- [x] **Step 3: Rodar no notebook Linux** com uma pasta contendo pelo menos um `.mp4`, um `.mkv` e, se houver, um `.avi`. Abrir `http://<ip>:8080` no navegador da TV.
   Expected: a página abre na TV, e o terminal recebe as linhas de `/log`.
-- [ ] **Step 4: Checkpoint com o usuário.** Testar na TV: (a) tocam `.mp4`/`.mkv`/`.avi`? (b) quais teclas chegam (setas, OK, Voltar, ▶/⏸, ⏩/⏪, números) e com que `keyCode`? (c) a tela cheia funciona? (d) o celular abre a página (ou seja, o firewall libera)? Se precisar, liberar com `sudo ufw allow 8080/tcp`.
-- [ ] **Step 5: Registrar em `docs/spike-results.md`** uma tabela formato→toca?, uma tabela tecla→keyCode e o resultado de tela cheia e firewall.
-- [ ] **Step 6: Gate de decisão.** Se `.mkv` **não** tocar, parar e levar a decisão ao usuário: aceitar a limitação ou trazer o remux (`ffmpeg -c copy` para mp4) para o escopo. Se a tecla Voltar não chegar à página, usar outra tecla (registrada no resultado) para "sair do filme" na Task 9.
+- [x] **Step 4: Checkpoint com o usuário.** Testar na TV: (a) tocam `.mp4`/`.mkv`/`.avi`? (b) quais teclas chegam (setas, OK, Voltar, ▶/⏸, ⏩/⏪, números) e com que `keyCode`? (c) a tela cheia funciona? (d) o celular abre a página (ou seja, o firewall libera)? Se precisar, liberar com `sudo ufw allow 8080/tcp`.
+- [x] **Step 5: Registrar em `docs/spike-results.md`** uma tabela formato→toca?, uma tabela tecla→keyCode e o resultado de tela cheia e firewall.
+- [x] **Step 6: Gate de decisão.** Se `.mkv` **não** tocar, parar e levar a decisão ao usuário: aceitar a limitação ou trazer o remux (`ffmpeg -c copy` para mp4) para o escopo. Se a tecla Voltar não chegar à página, usar outra tecla (registrada no resultado) para "sair do filme" na Task 9.
 - [ ] **Step 7: Commit**
 ```bash
 git add spike docs/spike-results.md
@@ -119,9 +119,9 @@ test('movieId é estável e tem 12 hex', ...)
 test('aplica padrões e expande ~', ...)
   // config {"folders":["~/Filmes"]} → folders[0] === path.join(os.homedir(),'Filmes'), port === 8080
 ```
-- [ ] **Step 3: Rodar** `npm test`. Expected: FAIL (módulos inexistentes).
-- [ ] **Step 4: Implementar `config.js` e `library.js`** com as assinaturas acima (`fs.promises.readdir` com `withFileTypes`, recursão manual).
-- [ ] **Step 5: Rodar** `npm test`. Expected: PASS.
+- [x] **Step 3: Rodar** `npm test`. Expected: FAIL (módulos inexistentes).
+- [x] **Step 4: Implementar `config.js` e `library.js`** com as assinaturas acima (`fs.promises.readdir` com `withFileTypes`, recursão manual).
+- [x] **Step 5: Rodar** `npm test`. Expected: PASS.
 - [ ] **Step 6: Commit** `feat: configuração e varredura da biblioteca`
 
 ---
@@ -149,9 +149,9 @@ test('ass', ...)                    // [Events] Format: Layer, Start, End, Style
                                     // 'Dialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,{\\i1}Oi, tudo\\Nbem' → text 'Oi, tudo\nbem'
 ```
 - [ ] **Step 2: Rodar** `npm test`. Expected: FAIL.
-- [ ] **Step 3: Implementar.** No `ass`, ler a linha `Format:` de `[Events]` para achar o índice de `Start`/`End`/`Text`; `Text` é o restante após a N-ésima vírgula. Remover `{...}` e trocar `\N`/`\n` por quebra de linha. No `srt`/`vtt`, separar por linhas em branco e achar a linha com `-->`.
-- [ ] **Step 4: Rodar** `npm test`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat: leitura de legendas srt/vtt/ass com detecção de codificação`
+- [x] **Step 3: Implementar.** No `ass`, ler a linha `Format:` de `[Events]` para achar o índice de `Start`/`End`/`Text`; `Text` é o restante após a N-ésima vírgula. Remover `{...}` e trocar `\N`/`\n` por quebra de linha. No `srt`/`vtt`, separar por linhas em branco e achar a linha com `-->`.
+- [x] **Step 4: Rodar** `npm test`. Expected: PASS.
+- [x] **Step 5: Commit** `feat: leitura de legendas srt/vtt/ass com detecção de codificação`
 
 ---
 
@@ -185,9 +185,9 @@ test('prefere português quando os nomes empatam', ...)      // 'Filme.en.srt' v
 test('nomes com acento e colchetes', ...)                   // 'Ação [2002].mkv' + 'Acao 2002.srt' → sugerida
 ```
 - [ ] **Step 2: Rodar** `npm test`. Expected: FAIL.
-- [ ] **Step 3: Implementar** conforme as assinaturas e o algoritmo acima.
-- [ ] **Step 4: Rodar** `npm test`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat: legendas com qualquer nome e sugestão automática`
+- [x] **Step 3: Implementar** conforme as assinaturas e o algoritmo acima.
+- [x] **Step 4: Rodar** `npm test`. Expected: PASS.
+- [x] **Step 5: Commit** `feat: legendas com qualquer nome e sugestão automática`
 
 ---
 
@@ -215,9 +215,9 @@ test('sem ffprobe não quebra', ...)               // ffprobe inexistente (simul
 ```
   Para simular o ffprobe ausente, `embedded.js` lê os binários de `process.env.FFPROBE_PATH ?? 'ffprobe'` e `process.env.FFMPEG_PATH ?? 'ffmpeg'`.
 - [ ] **Step 2: Rodar** `npm test`. Expected: FAIL.
-- [ ] **Step 3: Implementar** com `child_process.execFile` (`maxBuffer` 50 MB).
-- [ ] **Step 4: Rodar** `npm test`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat: legendas embutidas via ffmpeg`
+- [x] **Step 3: Implementar** com `child_process.execFile` (`maxBuffer` 50 MB).
+- [x] **Step 4: Rodar** `npm test`. Expected: PASS.
+- [x] **Step 5: Commit** `feat: legendas embutidas via ffmpeg`
 
 ---
 
@@ -243,9 +243,9 @@ test('json corrompido vira vazio', ...)        // escreve '{' no arquivo → ope
 test('posição < 10s não sobrescreve', ...)     // position:5 → position continua 0
 ```
 - [ ] **Step 2: Rodar** `npm test`. Expected: FAIL.
-- [ ] **Step 3: Implementar.**
-- [ ] **Step 4: Rodar** `npm test`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat: progresso por filme`
+- [x] **Step 3: Implementar.**
+- [x] **Step 4: Rodar** `npm test`. Expected: PASS.
+- [x] **Step 5: Commit** `feat: progresso por filme`
 
 ---
 
@@ -280,9 +280,9 @@ test('TV que reconecta recebe load na posição atual', ...)   // play → apply
 test('comando sem TV ainda muda o estado', ...)              // tvConnected false, play → state.movieId definido
 ```
 - [ ] **Step 2: Rodar** `npm test`. Expected: FAIL.
-- [ ] **Step 3: Implementar** como funções puras (sem I/O).
-- [ ] **Step 4: Rodar** `npm test`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat: estado da sessão`
+- [x] **Step 3: Implementar** como funções puras (sem I/O).
+- [x] **Step 4: Rodar** `npm test`. Expected: PASS.
+- [x] **Step 5: Commit** `feat: estado da sessão`
 
 ---
 
@@ -331,9 +331,9 @@ test('TV que conecta depois recebe load do filme pendente', ...)
 test('status da TV atualiza o progresso', ...)          // envia status position 600 duration 6000 → GET /api/movies mostra progress.position 600
 ```
 - [ ] **Step 2: Rodar** `npm test`. Expected: FAIL.
-- [ ] **Step 3: Implementar `app.js` e `index.js`.** Para servir estáticos: `fs.createReadStream` com um mapa de MIME (html, js, css). Rejeitar caminhos que, depois de `path.resolve`, saiam de `webRoot`.
-- [ ] **Step 4: Rodar** `npm test`. Expected: PASS.
-- [ ] **Step 5: Teste manual:** `cp config.example.json config.json`, ajustar as pastas, `npm start`. Abrir `http://localhost:8080/api/movies`. Expected: JSON com os filmes.
+- [x] **Step 3: Implementar `app.js` e `index.js`.** Para servir estáticos: `fs.createReadStream` com um mapa de MIME (html, js, css). Rejeitar caminhos que, depois de `path.resolve`, saiam de `webRoot`.
+- [x] **Step 4: Rodar** `npm test`. Expected: PASS.
+- [x] **Step 5: Teste manual:** `cp config.example.json config.json`, ajustar as pastas, `npm start`. Abrir `http://localhost:8080/api/movies`. Expected: JSON com os filmes.
 - [ ] **Step 6: Commit** `feat: servidor HTTP e WebSocket`
 
 ---
@@ -351,9 +351,9 @@ test('status da TV atualiza o progresso', ...)          // envia status position
   - `formatTime(seconds: number): string`: `'1:02:03'` ou `'2:03'`.
 
 Comportamento da TV (`tv.js`):
-- **Tela de lista:** títulos em texto grande; ↑/↓ movem a seleção, OK abre. Um filme com progresso mostra `"Continuar de 1:12:30"` e `"Começar do início"` como duas opções. Ao abrir, envia `{type:'command', command:{type:'play', movieId, subtitleId, offset, startAt}}`, com a legenda lembrada no progresso ou, senão, a `suggested` da API.
+- **Tela de lista:** títulos em texto grande, como botões grandes e espaçados. O navegador da TV não entrega setas/OK à página (spike): o usuário move o cursor do navegador com as setas e clica com OK, então cada opção é um alvo de clique grande. Um filme com progresso mostra `"Continuar de 1:12:30"` e `"Começar do início"` como duas opções. Ao abrir, envia `{type:'command', command:{type:'play', movieId, subtitleId, offset, startAt}}`, com a legenda lembrada no progresso ou, senão, a `suggested` da API.
 - **Tela de filme:** recebe `load` → `video.src = '/media/'+id`, `currentTime = startAt`, `play()`, busca as cues e tenta tela cheia. A legenda é uma `<div>` sobreposta, atualizada em `timeupdate` e também por um `requestAnimationFrame` limitado a 4 Hz, para ficar fluida. Texto branco com contorno preto, ~4,5vh.
-- **Teclas no filme:** OK = toggle; ←/→ = seekBy ∓10/+10; a tecla "Sair" (Voltar, ou a definida no spike) = stop e volta para a lista; ↑ (ou a tecla definida no spike) abre a lista de legendas (opções + "Sem legenda"), onde ↑/↓ navegam e OK escolhe. Cada ação vira um `command` enviado ao servidor; o efeito vem de volta como mensagem para a TV.
+- **Teclas no filme** (ver `docs/spike-results.md`): ▶ ⏸ ⏪ ⏩ já agem sozinhas sobre o `<video>` pelo navegador (só chega `keyup`), então a página **não** as trata: só observa os eventos do vídeo e manda `status`. **Amarelo (`keyCode` 405)** = stop e volta para a lista. **Verde (`keyCode` 404)** abre a lista de legendas (opções + "Sem legenda") como botões grandes, escolhidos com o cursor e OK; verde de novo fecha. Essas ações viram um `command` enviado ao servidor; o efeito vem de volta como mensagem para a TV. Uma linha discreta ao pausar lembra: "Verde: legendas · Amarelo: sair".
 - Envia `status` a cada 5 s, em `pause`/`play`/`seeked` e em `ended` (com `position = duration`).
 - Reconexão automática do WebSocket a cada 2 s, reenviando `hello`.
 - Mostra "Pausado" e `formatTime(posição) / formatTime(duração)` discretamente ao pausar.
@@ -365,9 +365,9 @@ test('findCue aplica atraso', ...)              // t=3.5, offset=+1 → procura 
 test('formatTime', ...)                         // 59 → '0:59'; 3723 → '1:02:03'
 ```
 - [ ] **Step 2: Rodar** `npm test`. Expected: FAIL.
-- [ ] **Step 3: Implementar `cues.js`**, depois `index.html`/`tv.css`/`tv.js` conforme o comportamento acima. JS compatível com o navegador da TV (Tizen ~2020: ES2017; nada de `?.`/`??` nas páginas da TV).
-- [ ] **Step 4: Rodar** `npm test`. Expected: PASS.
-- [ ] **Step 5: Verificação manual na TV:** escolher um filme só pelo controle, testar a legenda, pausar, avançar, trocar de legenda, sair. Recarregar a página no meio do filme. Expected: tudo responde rápido e, depois de recarregar, o filme volta na mesma posição.
+- [x] **Step 3: Implementar `cues.js`**, depois `index.html`/`tv.css`/`tv.js` conforme o comportamento acima. JS compatível com o navegador da TV (Tizen ~2020: ES2017; nada de `?.`/`??` nas páginas da TV).
+- [x] **Step 4: Rodar** `npm test`. Expected: PASS.
+- [x] **Step 5: Verificação manual na TV:** escolher um filme só pelo controle, testar a legenda, pausar, avançar, trocar de legenda, sair. Recarregar a página no meio do filme. Expected: tudo responde rápido e, depois de recarregar, o filme volta na mesma posição.
 - [ ] **Step 6: Commit** `feat: tela da TV`
 
 ---
@@ -389,7 +389,7 @@ Comportamento:
 
 - [ ] **Step 1: Implementar** conforme o comportamento acima.
 - [ ] **Step 2: Verificação manual** com a TV e o celular juntos: escolher o filme no celular e ver a TV tocar; pausar no controle da TV e ver o celular mostrar pausado; ajustar o atraso +0,5 s e ver a legenda mudar; parar, reabrir e ver "Continuar de …" com a mesma legenda e o mesmo atraso. Desligar a TV antes e ver o aviso "TV não conectada".
-- [ ] **Step 3: Commit** `feat: controle pelo celular`
+- [x] **Step 3: Commit** `feat: controle pelo celular`
 
 ---
 
@@ -400,5 +400,5 @@ Comportamento:
 
 - [ ] **Step 1: Escrever o `README.md`** (pt-BR): instalar o Node ≥ 20 e o ffmpeg (`sudo apt install nodejs ffmpeg`, com nota sobre o NodeSource se a versão da distro for antiga), `npm install`, criar o `config.json`, `npm start`, liberar o firewall (`sudo ufw allow 8080/tcp` se o `ufw` estiver ativo), como reservar um IP fixo para o notebook no roteador (reserva DHCP pelo MAC; o MAC aparece em `ip link`), salvar `http://<ip>:8080/tv` como favorito na TV, abrir o QR no celular e "adicionar à tela inicial". Também como manter o notebook acordado com a tampa fechada (`HandleLidSwitch=ignore`, opcional).
 - [ ] **Step 2: Escrever `deploy/filmes-tv.service`** (systemd `--user`: `ExecStart=/usr/bin/env node %h/app-filmes-tv/src/server/index.js %h/app-filmes-tv/config.json`, `Restart=on-failure`, `WantedBy=default.target`), com as instruções no README (`systemctl --user enable --now filmes-tv`, `loginctl enable-linger`).
-- [ ] **Step 3: Verificação no notebook Linux:** seguir o README do zero num clone limpo. Expected: depois de reiniciar o notebook, `http://<ip>:8080/tv` abre na TV sem rodar nada manualmente.
-- [ ] **Step 4: Commit** `docs: instalação no Linux e serviço systemd`
+- [x] **Step 3: Verificação no notebook Linux:** seguir o README do zero num clone limpo. Expected: depois de reiniciar o notebook, `http://<ip>:8080/tv` abre na TV sem rodar nada manualmente.
+- [x] **Step 4: Commit** `docs: instalação no Linux e serviço systemd`

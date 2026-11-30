@@ -14,7 +14,8 @@
 <body>
 <div>Clique num vídeo. Depois aperte todos os botões do controle (setas, OK, Voltar, ▶ ⏸ ⏩ ⏪, números).</div>
 <div id="list"></div>
-<button id="fs">Tela cheia</button>
+<button id="fs">Tela cheia (vídeo)</button>
+<button id="fsdoc">Tela cheia (página)</button>
 <video id="v" controls></video>
 <div id="keys"></div>
 <script>
@@ -47,7 +48,24 @@
     catch (e) { log('tela cheia: erro ' + e); }
   };
 
-  document.addEventListener('keydown', function (e) { log('tecla key=' + e.key + ' keyCode=' + e.keyCode); });
+  document.getElementById('fsdoc').onclick = function () {
+    var d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (!f) return log('tela cheia página: API não existe');
+    try { var p = f.call(d); if (p && p.then) p.then(function () { log('tela cheia página: ok'); }, function (e) { log('tela cheia página: falhou ' + e); }); else log('tela cheia página: chamada'); }
+    catch (e) { log('tela cheia página: erro ' + e); }
+  };
+
+  ['keydown', 'keyup'].forEach(function (t) {
+    window.addEventListener(t, function (e) { log(t + ' key=' + e.key + ' code=' + e.code + ' keyCode=' + e.keyCode); }, true);
+  });
+  // Armadilha para a tecla Voltar: ela dispara popstate em vez de sair da página.
+  history.pushState({ trap: 1 }, '');
+  window.addEventListener('popstate', function () { log('popstate (Voltar?)'); history.pushState({ trap: 1 }, ''); });
+  ['pause', 'play', 'seeking', 'volumechange'].forEach(function (t) {
+    v.addEventListener(t, function () { log('vídeo: ' + t + ' t=' + v.currentTime.toFixed(1)); });
+  });
+  document.addEventListener('fullscreenchange', function () { log('fullscreenchange: ' + !!document.fullscreenElement); });
+  document.addEventListener('webkitfullscreenchange', function () { log('webkitfullscreenchange'); });
   v.addEventListener('playing', function () { log('vídeo: tocando (' + v.videoWidth + 'x' + v.videoHeight + ')'); });
   v.addEventListener('error', function () { log('vídeo: ERRO código ' + (v.error && v.error.code)); });
 </script>

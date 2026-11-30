@@ -34,11 +34,11 @@ http.createServer((req, res) => {
     return fs.createReadStream(path.join(here, 'tv-test.html')).pipe(res);
   }
   if (url === '/list') {
-    const files = fs.readdirSync(dir).filter(f => MIME[path.extname(f).toLowerCase()]);
+    const files = fs.readdirSync(dir, { recursive: true }).filter(f => MIME[path.extname(f).toLowerCase()]);
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify(files));
   }
-  if (url.startsWith('/v/')) return sendVideo(req, res, path.join(dir, path.basename(url.slice(3))));
+  if (url.startsWith('/v/')) return sendVideo(req, res, path.join(dir, path.normalize(url.slice(3)).replace(/^(\.\.[\/\\])+/, '')));
   if (url === '/log' && req.method === 'POST') {
     let body = '';
     req.on('data', c => (body += c));
