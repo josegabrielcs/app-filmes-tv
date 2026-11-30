@@ -1,0 +1,16 @@
+{
+  "name": "app-filmes-tv",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Player leve para assistir na TV os filmes do notebook, com controle pelo celular",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test tests/",
+    "start": "node src/server/index.js"
+  },
+  "dependencies": {
+    "qrcode-terminal": "^0.12.0",
+    "ws": "^8.18.0"
+  }
+}

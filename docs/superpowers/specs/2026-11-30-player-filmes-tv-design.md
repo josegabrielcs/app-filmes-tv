@@ -66,7 +66,7 @@ O objetivo é **assistir da cama aos filmes do notebook/pendrive, com legenda, c
 Três partes:
 
 ### 1. Servidor no notebook (Node.js)
-- Varre as pastas configuradas e lista os vídeos (`.mp4`, `.mkv`, `.avi`, `.m4v`, `.webm`, ...).
+- Varre as pastas configuradas e lista os vídeos (`.mp4`, `.mkv`, `.m4v`, `.webm`, `.mov`; o `.avi` ficou de fora porque não toca na TV, ver `docs/spike-results.md`).
 - Serve o vídeo por HTTP com suporte a **Range** (necessário para avançar/voltar).
 - Para cada filme, lista as legendas da mesma pasta (`.srt`, `.vtt`, e possivelmente `.ass`/`.ssa`) e as faixas de legenda de texto embutidas (via `ffprobe`/`ffmpeg`).
 - Converte a legenda escolhida para um formato único (WebVTT ou JSON de falas) em UTF-8, detectando a codificação original.
