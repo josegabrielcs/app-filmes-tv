@@ -1,0 +1,16 @@
+# Serviço systemd --user do player de filmes.
+# Prefira instalar com deploy/install-service.sh, que troca o caminho do node e do projeto
+# pelos desta máquina (o node do nvm não fica em /usr/bin, então o /usr/bin/env não o acha).
+[Unit]
+Description=Filmes na TV (player para a TV Samsung)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=%h/app-filmes-tv
+ExecStart=/usr/bin/env node %h/app-filmes-tv/src/server/index.js %h/app-filmes-tv/config.json
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

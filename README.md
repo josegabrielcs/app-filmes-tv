@@ -1,0 +1,138 @@
+# Filmes na TV
+
+Um player leve para assistir, na TV Samsung, os filmes que estão no notebook Linux. O notebook serve uma página para a TV e outra para o celular, que funciona como controle. O app lembra onde cada filme parou, a legenda escolhida e o atraso dela.
+
+- **TV:** `http://<ip-do-notebook>:8080/tv`
+- **Celular:** `http://<ip-do-notebook>:8080/`
+
+## O que toca
+
+Medido na TV (veja `docs/spike-results.md`): `.mp4`, `.mkv` (H.264 ou HEVC, com áudio AAC ou AC3), `.webm` e `.mov`. Os `.avi` (XviD) **não tocam** na TV e não aparecem na lista. Para assistir um, converta antes:
+
+```bash
+ffmpeg -i filme.avi -c:v libx264 -crf 20 -c:a aac filme.mp4
+```
+
+Legendas: qualquer `.srt`, `.vtt`, `.ass` ou `.ssa` na mesma pasta do filme (o app sugere a mais parecida com o nome do filme) e as legendas de texto embutidas no `.mkv`/`.mp4`.
+
+## Instalação
+
+### 1. Node.js e ffmpeg
+
+É preciso o Node.js 20 ou mais novo e o ffmpeg:
+
+```bash
+sudo apt install nodejs npm ffmpeg
+node --version
+```
+
+Se o `node --version` mostrar uma versão menor que 20, instale uma versão nova pelo [NodeSource](https://github.com/nodesource/distributions) ou pelo [nvm](https://github.com/nvm-sh/nvm).
+
+### 2. Projeto
+
+```bash
+cd ~
+git clone https://github.com/josegabrielcs/app-filmes-tv.git
+cd app-filmes-tv
+npm install
+cp config.example.json config.json
+```
+
+Edite o `config.json` com as pastas onde ficam os filmes. Subpastas entram também, e pastas que não existem (um pendrive desconectado, por exemplo) são ignoradas:
+
+```json
+{
+  "folders": ["~/Desktop/filmes", "~/Vídeos", "/media/SEU_USUARIO"],
+  "port": 8080
+}
+```
+
+O progresso fica em `~/.local/share/filmes-tv/progress.json`. Para guardar em outro lugar, use a opção `"dataFile"`.
+
+### 3. Rodar
+
+```bash
+npm start
+```
+
+O terminal mostra os endereços da TV e do celular, e um QR code para o celular.
+
+### 4. Firewall
+
+Se o `ufw` estiver ativo e a TV ou o celular não abrirem a página:
+
+```bash
+sudo ufw allow 8080/tcp
+```
+
+### 5. IP fixo para o notebook
+
+O endereço muda se o roteador der outro IP para o notebook. Para isso não acontecer, reserve um IP no roteador ("reserva DHCP" ou "DHCP estático"), usando o MAC da placa Wi-Fi do notebook. O MAC aparece em:
+
+```bash
+ip link
+```
+
+É o número depois de `link/ether`, na placa sem fio (o nome costuma começar com `wl`, como `wlp2s0`).
+
+### 6. Ligar sozinho com o notebook
+
+Para não precisar rodar `npm start` toda vez, instale o serviço do systemd (do seu usuário, sem `sudo`):
+
+```bash
+./deploy/install-service.sh
+sudo loginctl enable-linger $USER   # liga o serviço no boot, mesmo antes do login
+```
+
+O script usa o `node` que estiver no seu PATH (inclusive o do nvm) e a pasta onde o projeto está. Se trocar a versão do Node (no nvm, por exemplo), rode o script de novo. Comandos úteis:
+
+```bash
+systemctl --user status filmes-tv     # está rodando?
+journalctl --user -u filmes-tv -f     # ver as mensagens (endereços, erros)
+systemctl --user restart filmes-tv    # depois de mudar o config.json ou atualizar o código
+```
+
+### 7. Notebook com a tampa fechada (opcional)
+
+Por padrão, o notebook suspende ao fechar a tampa, e aí o filme para. Para ele continuar ligado com a tampa fechada, edite `/etc/systemd/logind.conf`:
+
+```ini
+HandleLidSwitch=ignore
+HandleLidSwitchExternalPower=ignore
+```
+
+e rode `sudo systemctl restart systemd-logind` (isso encerra a sessão gráfica; salve o que estiver aberto antes).
+
+## Na TV
+
+1. Abra o navegador da TV e acesse `http://<ip-do-notebook>:8080/tv`.
+2. Salve como favorito, para abrir direto da próxima vez.
+3. Escolha o filme com o cursor do controle (setas) e o OK.
+
+Durante o filme:
+
+| Tecla do controle | Faz |
+|---|---|
+| ▶ / ⏸ | toca / pausa |
+| ⏪ / ⏩ | volta / avança |
+| **Verde** | abre e fecha a lista de legendas |
+| **Amarelo** | sai do filme e volta para a lista |
+
+O navegador da TV não deixa a página usar as setas, o OK e o Voltar, por isso as teclas coloridas. Com o filme pausado, aparecem também os botões "Legendas" e "Sair do filme", que dá para clicar com o cursor.
+
+## No celular
+
+1. Leia o QR code do terminal (ou acesse `http://<ip-do-notebook>:8080/`).
+2. No menu do navegador, use **"Adicionar à tela inicial"** para abrir como um app.
+
+No celular dá para escolher o filme e a legenda, pausar, avançar e voltar 10 s, arrastar a barra de progresso, ajustar o atraso da legenda em passos de 0,5 s e parar o filme.
+
+## Desenvolvimento
+
+```bash
+npm test
+```
+
+- `src/server/`: servidor (biblioteca, legendas, progresso, sessão, HTTP + WebSocket).
+- `src/web/tv/`, `src/web/remote/`: páginas da TV e do celular, sem framework e sem build.
+- `docs/`: design, plano de implementação e resultados do teste na TV.
