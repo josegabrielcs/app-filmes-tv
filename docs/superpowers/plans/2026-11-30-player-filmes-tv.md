@@ -235,17 +235,17 @@ test('sem ffprobe não quebra', ...)               // ffprobe inexistente (simul
   - `async flush(): Promise<void>`: grava atomicamente (arquivo `.tmp` + `rename`).
   - `all(): Record<string, Progress>`
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [x] **Step 1: Escrever os testes que falham**
 ```js
 test('grava e relê do disco', ...)             // update(id,{position:600,duration:6000,subtitleId:'file:a.srt',offset:0.5}); flush; open de novo → get(id).position === 600
 test('95% conta como assistido', ...)          // position:5700,duration:6000 → get(id).position === 0, subtitleId preservado
 test('json corrompido vira vazio', ...)        // escreve '{' no arquivo → open não lança, all() === {}
 test('posição < 10s não sobrescreve', ...)     // position:5 → position continua 0
 ```
-- [ ] **Step 2: Rodar** `npm test`. Expected: FAIL.
-- [ ] **Step 3: Implementar.**
-- [ ] **Step 4: Rodar** `npm test`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat: progresso por filme`
+- [x] **Step 2: Rodar** `npm test`. Expected: FAIL.
+- [x] **Step 3: Implementar.**
+- [x] **Step 4: Rodar** `npm test`. Expected: PASS.
+- [x] **Step 5: Commit** `feat: progresso por filme`
 
 ---
 
