@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filmes</title>
+<link rel="stylesheet" href="/tv/tv.css">
+</head>
+<body>
+<div id="conn" class="conn" hidden>Sem conexão com o notebook… tentando de novo</div>
+
+<section id="list-screen">
+  <header class="list-header">
+    <h1>Filmes</h1>
+    <button id="refresh" class="small">Atualizar lista</button>
+  </header>
+  <p id="list-empty" class="muted" hidden>Nenhum filme encontrado nas pastas do notebook.</p>
+  <ul id="movies"></ul>
+</section>
+
+<section id="movie-screen" hidden>
+  <video id="video" controls preload="auto"></video>
+  <div id="subtitle" class="subtitle"></div>
+  <div id="paused-bar" class="paused-bar" hidden>
+    <span id="paused-time"></span>
+    <span class="hint">Verde: legendas · Amarelo: sair</span>
+    <button id="btn-subs" class="small">Legendas</button>
+    <button id="btn-exit" class="small">Sair do filme</button>
+  </div>
+  <div id="sub-menu" class="sub-menu" hidden>
+    <h2>Legenda</h2>
+    <ul id="sub-options"></ul>
+    <button id="sub-close" class="small">Fechar</button>
+  </div>
+  <div id="toast" class="toast" hidden></div>
+</section>
+
+<script type="module" src="/tv/tv.js"></script>
+</body>
+</html>

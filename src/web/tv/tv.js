@@ -1,0 +1,337 @@
+// Tela da TV. ES2017 (sem ?. e ??): o navegador da TV é o Samsung Browser 3.0 (Chrome 94).
+// O navegador da TV fica com setas, OK e Voltar (docs/spike-results.md): a lista é feita de
+// botões grandes para o cursor, e no filme só as teclas coloridas chegam à página.
+import { findCue, formatTime } from '/shared/cues.js';
+
+const KEY_GREEN = 404;  // abre/fecha as legendas
+const KEY_YELLOW = 405; // sai do filme
+const STATUS_EVERY_MS = 5000;
+
+const $ = id => document.getElementById(id);
+const video = $('video');
+const subtitleEl = $('subtitle');
+
+let ws = null;
+let movies = [];
+let current = null;   // { movieId, subtitleId, offset, cues, ready, pendingStart }
+let subtitleOptions = null;
+let cuesToken = 0;
+let toastTimer = 0;
+
+// ---------- Conexão ----------
+
+function connect() {
+  ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws');
+  ws.onopen = () => {
+    $('conn').hidden = true;
+    send({ type: 'hello', role: 'tv' });
+  };
+  ws.onmessage = ev => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch (e) { return; }
+    if (msg.type === 'command') handleCommand(msg.command);
+  };
+  ws.onclose = () => {
+    $('conn').hidden = false;
+    setTimeout(connect, 2000);
+  };
+}
+
+function send(msg) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+}
+
+function command(cmd) {
+  send({ type: 'command', command: cmd });
+}
+
+// ---------- Lista ----------
+
+async function loadMovies() {
+  try {
+    const res = await fetch('/api/movies');
+    movies = await res.json();
+  } catch (e) {
+    movies = [];
+  }
+  renderMovies();
+}
+
+function button(text, className, onClick) {
+  const b = document.createElement('button');
+  b.textContent = text;
+  if (className) b.className = className;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function renderMovies() {
+  const ul = $('movies');
+  ul.textContent = '';
+  $('list-empty').hidden = movies.length > 0;
+  movies.forEach(movie => {
+    const li = document.createElement('li');
+    const pos = movie.progress && movie.progress.position > 0 ? movie.progress.position : 0;
+    if (pos) {
+      const name = document.createElement('div');
+      name.className = 'movie-name';
+      name.textContent = movie.title;
+      const row = document.createElement('div');
+      row.className = 'movie-progress';
+      row.appendChild(button('Continuar de ' + formatTime(pos), '', () => startMovie(movie, pos)));
+      row.appendChild(button('Começar do início', '', () => startMovie(movie, 0)));
+      li.appendChild(name);
+      li.appendChild(row);
+    } else {
+      li.appendChild(button(movie.title, 'movie-title', () => startMovie(movie, 0)));
+    }
+    ul.appendChild(li);
+  });
+}
+
+async function startMovie(movie, startAt) {
+  enterFullscreen(); // ainda dentro do clique, que libera a tela cheia
+  let subtitleId = null;
+  let offset = 0;
+  if (movie.progress) {
+    subtitleId = movie.progress.subtitleId;
+    offset = movie.progress.offset || 0;
+  } else {
+    try {
+      const options = await (await fetch('/api/movies/' + movie.id + '/subtitles')).json();
+      const suggested = options.filter(o => o.suggested)[0];
+      if (suggested) subtitleId = suggested.id;
+    } catch (e) { /* sem legenda */ }
+  }
+  command({ type: 'play', movieId: movie.id, title: movie.title, subtitleId, offset, startAt });
+}
+
+function showList() {
+  $('movie-screen').hidden = true;
+  $('list-screen').hidden = false;
+  loadMovies();
+}
+
+// ---------- Filme ----------
+
+function enterFullscreen() {
+  const el = document.documentElement;
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  const f = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!f) return;
+  try {
+    const p = f.call(el);
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) { /* sem gesto do usuário: segue sem tela cheia */ }
+}
+
+function handleCommand(cmd) {
+  if (!cmd) return;
+  switch (cmd.type) {
+    case 'load': return load(cmd);
+    case 'pause': if (current) video.pause(); return;
+    case 'resume': if (current) playVideo(); return;
+    case 'seek': if (current) video.currentTime = cmd.to; return;
+    case 'subtitle':
+      if (!current) return;
+      setSubtitle(cmd.subtitleId);
+      toast(cmd.subtitleId ? 'Legenda: ' + subtitleLabel(cmd.subtitleId) : 'Sem legenda');
+      return;
+    case 'offset':
+      if (!current) return;
+      current.offset = cmd.offset;
+      renderSubtitle();
+      toast('Atraso da legenda: ' + (cmd.offset > 0 ? '+' : '') + String(cmd.offset).replace('.', ',') + ' s');
+      return;
+    case 'stop': return stopMovie();
+  }
+}
+
+function load(cmd) {
+  $('list-screen').hidden = true;
+  $('movie-screen').hidden = false;
+  enterFullscreen();
+  // Mesma TV reconectando no meio do mesmo filme: não recarrega o vídeo.
+  if (current && current.movieId === cmd.movieId && video.getAttribute('src')) {
+    if (current.subtitleId !== cmd.subtitleId) setSubtitle(cmd.subtitleId);
+    current.offset = cmd.offset;
+    if (current.ready && Math.abs(video.currentTime - cmd.startAt) > 5) video.currentTime = cmd.startAt;
+    return;
+  }
+  current = { movieId: cmd.movieId, subtitleId: null, offset: cmd.offset || 0, cues: [], ready: false, pendingStart: cmd.startAt || 0 };
+  subtitleOptions = null;
+  closeSubMenu();
+  subtitleEl.textContent = '';
+  video.src = '/media/' + encodeURIComponent(cmd.movieId);
+  setSubtitle(cmd.subtitleId);
+  playVideo();
+}
+
+function playVideo() {
+  const p = video.play();
+  if (p && p.catch) p.catch(() => {});
+}
+
+video.addEventListener('loadedmetadata', () => {
+  if (!current) return;
+  if (current.pendingStart > 0 && current.pendingStart < video.duration) video.currentTime = current.pendingStart;
+  current.pendingStart = 0;
+  current.ready = true;
+  sendStatus();
+});
+
+function stopMovie() {
+  current = null;
+  closeSubMenu();
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  subtitleEl.textContent = '';
+  $('paused-bar').hidden = true;
+  showList();
+}
+
+function sendStatus(ended) {
+  if (!current || !current.ready) return;
+  const duration = isFinite(video.duration) ? video.duration : 0;
+  send({
+    type: 'status',
+    movieId: current.movieId,
+    position: ended ? duration : video.currentTime,
+    duration,
+    paused: video.paused,
+  });
+}
+
+['pause', 'play', 'seeked'].forEach(t => video.addEventListener(t, () => {
+  sendStatus();
+  updatePausedBar();
+}));
+video.addEventListener('ended', () => {
+  sendStatus(true);
+  command({ type: 'stop' });
+});
+video.addEventListener('error', () => {
+  if (current) toast('Este arquivo não toca na TV.', 8000);
+});
+setInterval(() => { if (current && !video.paused) sendStatus(); }, STATUS_EVERY_MS);
+
+function updatePausedBar() {
+  const show = !!current && video.paused;
+  $('paused-bar').hidden = !show;
+  if (show) {
+    $('paused-time').textContent = 'Pausado · ' + formatTime(video.currentTime) + ' / ' + formatTime(video.duration);
+  }
+}
+
+// ---------- Legendas ----------
+
+async function setSubtitle(subtitleId) {
+  if (!current) return;
+  current.subtitleId = subtitleId;
+  current.cues = [];
+  renderSubtitle();
+  if (!subtitleId) return;
+  const token = ++cuesToken;
+  const movieId = current.movieId;
+  try {
+    const res = await fetch('/api/movies/' + movieId + '/subtitles/' + encodeURIComponent(subtitleId) + '/cues');
+    if (!res.ok) throw new Error(res.status);
+    const cues = await res.json();
+    if (token !== cuesToken || !current || current.movieId !== movieId) return;
+    current.cues = cues;
+    renderSubtitle();
+  } catch (e) {
+    if (token === cuesToken) toast('Não consegui carregar a legenda.');
+  }
+}
+
+let lastText = '';
+function renderSubtitle() {
+  const cue = current && current.cues.length ? findCue(current.cues, video.currentTime, current.offset) : null;
+  const text = cue ? cue.text : '';
+  if (text !== lastText) {
+    subtitleEl.textContent = text;
+    lastText = text;
+  }
+}
+
+video.addEventListener('timeupdate', renderSubtitle);
+let lastFrame = 0;
+function tick(now) {
+  if (now - lastFrame >= 250) {
+    lastFrame = now;
+    if (current) renderSubtitle();
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+function subtitleLabel(id) {
+  const o = (subtitleOptions || []).filter(x => x.id === id)[0];
+  return o ? o.label : id.replace(/^file:/, '');
+}
+
+async function openSubMenu() {
+  if (!current) return;
+  const movieId = current.movieId;
+  if (!subtitleOptions) {
+    try {
+      subtitleOptions = await (await fetch('/api/movies/' + movieId + '/subtitles')).json();
+    } catch (e) {
+      subtitleOptions = [];
+    }
+  }
+  if (!current || current.movieId !== movieId) return;
+  const ul = $('sub-options');
+  ul.textContent = '';
+  const choices = [{ id: null, label: 'Sem legenda' }].concat(subtitleOptions);
+  choices.forEach(o => {
+    const li = document.createElement('li');
+    const b = button(o.label, o.id === current.subtitleId ? 'current' : '', () => {
+      command({ type: 'setSubtitle', subtitleId: o.id });
+      closeSubMenu();
+    });
+    li.appendChild(b);
+    ul.appendChild(li);
+  });
+  $('sub-menu').hidden = false;
+}
+
+function closeSubMenu() {
+  $('sub-menu').hidden = true;
+}
+
+function toggleSubMenu() {
+  if ($('sub-menu').hidden) openSubMenu(); else closeSubMenu();
+}
+
+function toast(text, ms) {
+  const el = $('toast');
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, ms || 2500);
+}
+
+// ---------- Teclas e botões ----------
+
+document.addEventListener('keydown', e => {
+  if (!current) return;
+  if (e.keyCode === KEY_GREEN) { e.preventDefault(); toggleSubMenu(); }
+  else if (e.keyCode === KEY_YELLOW) { e.preventDefault(); command({ type: 'stop' }); }
+});
+// As teclas de mídia (▶ ⏸ ⏪ ⏩) o navegador já aplica sozinho no <video>; não tratar aqui.
+
+$('btn-subs').addEventListener('click', openSubMenu);
+$('btn-exit').addEventListener('click', () => command({ type: 'stop' }));
+$('sub-close').addEventListener('click', closeSubMenu);
+$('refresh').addEventListener('click', async () => {
+  await fetch('/api/rescan', { method: 'POST' }).catch(() => {});
+  loadMovies();
+});
+
+video.setAttribute('controlsList', 'nofullscreen'); // a tela cheia é a da página, para a legenda aparecer
+
+loadMovies();
+connect();

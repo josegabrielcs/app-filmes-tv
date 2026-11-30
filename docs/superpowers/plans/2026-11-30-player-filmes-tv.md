@@ -358,17 +358,17 @@ Comportamento da TV (`tv.js`):
 - Reconexão automática do WebSocket a cada 2 s, reenviando `hello`.
 - Mostra "Pausado" e `formatTime(posição) / formatTime(duração)` discretamente ao pausar.
 
-- [ ] **Step 1: Escrever os testes que falham** para `cues.js`:
+- [x] **Step 1: Escrever os testes que falham** para `cues.js`:
 ```js
 test('findCue acha a fala certa', ...)          // cues [{1,2,'a'},{3,4,'b'}], t=3.5 → 'b'; t=2.5 → null
 test('findCue aplica atraso', ...)              // t=3.5, offset=+1 → procura 2.5 → null; offset=-0.5 → procura 4.0 → 'b'
 test('formatTime', ...)                         // 59 → '0:59'; 3723 → '1:02:03'
 ```
-- [ ] **Step 2: Rodar** `npm test`. Expected: FAIL.
-- [ ] **Step 3: Implementar `cues.js`**, depois `index.html`/`tv.css`/`tv.js` conforme o comportamento acima. JS compatível com o navegador da TV (Tizen ~2020: ES2017; nada de `?.`/`??` nas páginas da TV).
-- [ ] **Step 4: Rodar** `npm test`. Expected: PASS.
+- [x] **Step 2: Rodar** `npm test`. Expected: FAIL.
+- [x] **Step 3: Implementar `cues.js`**, depois `index.html`/`tv.css`/`tv.js` conforme o comportamento acima. JS compatível com o navegador da TV (Tizen ~2020: ES2017; nada de `?.`/`??` nas páginas da TV).
+- [x] **Step 4: Rodar** `npm test`. Expected: PASS.
 - [ ] **Step 5: Verificação manual na TV:** escolher um filme só pelo controle, testar a legenda, pausar, avançar, trocar de legenda, sair. Recarregar a página no meio do filme. Expected: tudo responde rápido e, depois de recarregar, o filme volta na mesma posição.
-- [ ] **Step 6: Commit** `feat: tela da TV`
+- [x] **Step 6: Commit** `feat: tela da TV`
 
 ---
 
