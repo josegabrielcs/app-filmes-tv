@@ -1,7 +1,7 @@
 # Player de filmes para a TV — Design
 
 Data: 2026-11-30
-Status: rascunho, aguardando aprovação
+Status: aprovado (2026-11-30)
 
 ## Intenção e o porquê
 
