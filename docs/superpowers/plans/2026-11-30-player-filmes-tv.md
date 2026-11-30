@@ -272,17 +272,17 @@ test('posição < 10s não sobrescreve', ...)     // position:5 → position con
   - `withTvConnected(state, connected: boolean): SessionState`
   - `loadCommandFor(state): object|null`: se há filme, devolve o `{type:'load', ..., startAt: state.position}` para retomar uma TV que (re)conectou.
 
-- [ ] **Step 1: Escrever os testes que falham**, um por regra acima, incluindo:
+- [x] **Step 1: Escrever os testes que falham**, um por regra acima, incluindo:
 ```js
 test('setOffset arredonda para 0.5', ...)                    // 0.7 → 0.5; -1.3 → -1.5
 test('seekBy não passa do fim nem do começo', ...)
 test('TV que reconecta recebe load na posição atual', ...)   // play → applyStatus position 1234 → loadCommandFor().startAt === 1234
 test('comando sem TV ainda muda o estado', ...)              // tvConnected false, play → state.movieId definido
 ```
-- [ ] **Step 2: Rodar** `npm test`. Expected: FAIL.
-- [ ] **Step 3: Implementar** como funções puras (sem I/O).
-- [ ] **Step 4: Rodar** `npm test`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat: estado da sessão`
+- [x] **Step 2: Rodar** `npm test`. Expected: FAIL.
+- [x] **Step 3: Implementar** como funções puras (sem I/O).
+- [x] **Step 4: Rodar** `npm test`. Expected: PASS.
+- [x] **Step 5: Commit** `feat: estado da sessão`
 
 ---
 

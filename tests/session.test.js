@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { initialState, applyCommand, applyStatus, withTvConnected, loadCommandFor } from '../src/server/session.js';
+
+const PLAY = { type: 'play', movieId: 'm1', title: 'Filme', subtitleId: 'file:a.srt', offset: 1, startAt: 120 };
+
+function playing() {
+  const s = applyCommand(initialState(), PLAY).state;
+  return applyStatus(s, { position: 120, duration: 6000, paused: false });
+}
+
+test('estado inicial', () => {
+  assert.deepEqual(initialState(), {
+    movieId: null, title: null, position: 0, duration: 0, paused: true, subtitleId: null, offset: 0, tvConnected: false,
+  });
+});
+
+test('play define o filme e manda load para a TV', () => {
+  const { state, toTv } = applyCommand(initialState(), PLAY);
+  assert.equal(state.movieId, 'm1');
+  assert.equal(state.title, 'Filme');
+  assert.equal(state.position, 120);
+  assert.equal(state.paused, false);
+  assert.equal(state.subtitleId, 'file:a.srt');
+  assert.equal(state.offset, 1);
+  assert.deepEqual(toTv, { type: 'load', movieId: 'm1', subtitleId: 'file:a.srt', offset: 1, startAt: 120 });
+});
+
+test('play sem legenda nem início usa padrões', () => {
+  const { state, toTv } = applyCommand(initialState(), { type: 'play', movieId: 'm1' });
+  assert.deepEqual(toTv, { type: 'load', movieId: 'm1', subtitleId: null, offset: 0, startAt: 0 });
+  assert.equal(state.position, 0);
+});
+
+test('toggle inverte pausa', () => {
+  const r1 = applyCommand(playing(), { type: 'toggle' });
+  assert.equal(r1.state.paused, true);
+  assert.deepEqual(r1.toTv, { type: 'pause' });
+  const r2 = applyCommand(r1.state, { type: 'toggle' });
+  assert.equal(r2.state.paused, false);
+  assert.deepEqual(r2.toTv, { type: 'resume' });
+});
+
+test('seek limita ao intervalo do filme', () => {
+  assert.deepEqual(applyCommand(playing(), { type: 'seek', to: 300 }).toTv, { type: 'seek', to: 300 });
+  assert.equal(applyCommand(playing(), { type: 'seek', to: 9999 }).state.position, 6000);
+  assert.equal(applyCommand(playing(), { type: 'seek', to: -5 }).state.position, 0);
+});
+
+test('seekBy não passa do fim nem do começo', () => {
+  const s = applyStatus(playing(), { position: 5, duration: 6000, paused: false });
+  assert.deepEqual(applyCommand(s, { type: 'seekBy', delta: -10 }).toTv, { type: 'seek', to: 0 });
+  const end = applyStatus(playing(), { position: 5995, duration: 6000, paused: false });
+  assert.deepEqual(applyCommand(end, { type: 'seekBy', delta: 10 }).toTv, { type: 'seek', to: 6000 });
+  assert.deepEqual(applyCommand(playing(), { type: 'seekBy', delta: 10 }).toTv, { type: 'seek', to: 130 });
+});
+
+test('seek antes de a TV informar a duração só limita no começo', () => {
+  const s = applyCommand(initialState(), PLAY).state;
+  assert.deepEqual(applyCommand(s, { type: 'seekBy', delta: 30 }).toTv, { type: 'seek', to: 150 });
+});
+
+test('setSubtitle troca a legenda', () => {
+  const { state, toTv } = applyCommand(playing(), { type: 'setSubtitle', subtitleId: null });
+  assert.equal(state.subtitleId, null);
+  assert.deepEqual(toTv, { type: 'subtitle', subtitleId: null });
+});
+
+test('setOffset arredonda para 0.5', () => {
+  const a = applyCommand(playing(), { type: 'setOffset', offset: 0.7 });
+  assert.equal(a.state.offset, 0.5);
+  assert.deepEqual(a.toTv, { type: 'offset', offset: 0.5 });
+  assert.equal(applyCommand(playing(), { type: 'setOffset', offset: -1.3 }).state.offset, -1.5);
+});
+
+test('stop limpa o filme', () => {
+  const { state, toTv } = applyCommand(playing(), { type: 'stop' });
+  assert.equal(state.movieId, null);
+  assert.equal(state.title, null);
+  assert.deepEqual(toTv, { type: 'stop' });
+});
+
+test('sem filme, comandos não fazem nada', () => {
+  const s = initialState();
+  for (const cmd of [{ type: 'toggle' }, { type: 'seek', to: 1 }, { type: 'seekBy', delta: 1 },
+    { type: 'setSubtitle', subtitleId: 'x' }, { type: 'setOffset', offset: 1 }]) {
+    const r = applyCommand(s, cmd);
+    assert.deepEqual(r.state, s, cmd.type);
+    assert.equal(r.toTv, null, cmd.type);
+  }
+});
+
+test('comando desconhecido ou inválido não muda nada', () => {
+  const s = playing();
+  for (const cmd of [{ type: 'explodir' }, null, {}, { type: 'seek', to: 'abc' }, { type: 'play' }]) {
+    const r = applyCommand(s, cmd);
+    assert.deepEqual(r.state, s);
+    assert.equal(r.toTv, null);
+  }
+});
+
+test('status da TV vira a verdade', () => {
+  const s = applyStatus(playing(), { position: 200, duration: 5000, paused: true });
+  assert.equal(s.position, 200);
+  assert.equal(s.duration, 5000);
+  assert.equal(s.paused, true);
+});
+
+test('status sem filme é ignorado', () => {
+  assert.deepEqual(applyStatus(initialState(), { position: 10, duration: 100, paused: false }), initialState());
+});
+
+test('withTvConnected', () => {
+  assert.equal(withTvConnected(initialState(), true).tvConnected, true);
+});
+
+test('TV que reconecta recebe load na posição atual', () => {
+  assert.equal(loadCommandFor(initialState()), null);
+  const s = applyStatus(applyCommand(playing(), { type: 'setOffset', offset: 2 }).state, { position: 1234, duration: 6000, paused: false });
+  assert.deepEqual(loadCommandFor(s), { type: 'load', movieId: 'm1', subtitleId: 'file:a.srt', offset: 2, startAt: 1234 });
+});
+
+test('comando sem TV ainda muda o estado', () => {
+  const { state } = applyCommand(initialState(), PLAY);
+  assert.equal(state.tvConnected, false);
+  assert.equal(state.movieId, 'm1');
+});
