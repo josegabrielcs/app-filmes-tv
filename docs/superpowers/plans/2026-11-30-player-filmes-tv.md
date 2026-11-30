@@ -387,9 +387,9 @@ Comportamento:
 - Reconexão automática igual à da TV. Botão "Atualizar lista" → `POST /api/rescan` e recarrega.
 - Layout para tela de celular, com alvos de toque de no mínimo 48 px.
 
-- [ ] **Step 1: Implementar** conforme o comportamento acima.
+- [x] **Step 1: Implementar** conforme o comportamento acima.
 - [ ] **Step 2: Verificação manual** com a TV e o celular juntos: escolher o filme no celular e ver a TV tocar; pausar no controle da TV e ver o celular mostrar pausado; ajustar o atraso +0,5 s e ver a legenda mudar; parar, reabrir e ver "Continuar de …" com a mesma legenda e o mesmo atraso. Desligar a TV antes e ver o aviso "TV não conectada".
-- [ ] **Step 3: Commit** `feat: controle pelo celular`
+- [x] **Step 3: Commit** `feat: controle pelo celular`
 
 ---
 

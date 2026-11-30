@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>Controle dos filmes</title>
+<link rel="stylesheet" href="/remote.css">
+</head>
+<body>
+<div id="tv-off" class="banner warn" hidden>TV não conectada. Abra o endereço /tv no navegador da TV.</div>
+<div id="conn" class="banner error" hidden>Sem conexão com o notebook… tentando de novo</div>
+
+<section id="now" class="now" hidden>
+  <div class="now-title" id="now-title"></div>
+  <div class="time"><span id="now-pos">0:00</span><span id="now-dur">0:00</span></div>
+  <input id="seek" type="range" min="0" max="0" step="1" value="0" aria-label="Posição no filme">
+  <div class="transport">
+    <button id="back10" aria-label="Voltar 10 segundos">⏪ 10</button>
+    <button id="toggle" class="primary" aria-label="Tocar ou pausar">⏯</button>
+    <button id="fwd10" aria-label="Avançar 10 segundos">10 ⏩</button>
+  </div>
+  <label class="field">Legenda
+    <select id="now-sub"></select>
+  </label>
+  <div class="offset">
+    <span>Atraso da legenda</span>
+    <div class="offset-row">
+      <button id="off-minus" aria-label="Adiantar a legenda meio segundo">−0,5 s</button>
+      <span id="off-value">0 s</span>
+      <button id="off-plus" aria-label="Atrasar a legenda meio segundo">+0,5 s</button>
+    </div>
+  </div>
+  <button id="stop" class="danger wide">Parar</button>
+</section>
+
+<section class="library">
+  <div class="list-head">
+    <input id="search" type="search" placeholder="Buscar filme" autocomplete="off">
+    <button id="refresh" aria-label="Atualizar lista">↻</button>
+  </div>
+  <p id="empty" class="muted" hidden></p>
+  <ul id="movies"></ul>
+</section>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-body">
+    <h2 id="sheet-title"></h2>
+    <fieldset>
+      <legend>Legenda</legend>
+      <div id="sheet-subs" class="subs"></div>
+    </fieldset>
+    <div id="sheet-actions" class="actions"></div>
+    <button id="sheet-cancel" class="wide">Cancelar</button>
+  </div>
+</div>
+
+<script type="module" src="/remote.js"></script>
+</body>
+</html>
