@@ -176,7 +176,7 @@ score(embedded) = 0.3 se language ∈ {por, pt, pt-BR}, senão 0
 sugerida: a de maior score se score > 0.2; se houver exatamente 1 opção 'file', ela é sugerida; senão nenhuma
 ```
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [x] **Step 1: Escrever os testes que falham**
 ```js
 test('acha legendas com qualquer nome na pasta', ...)      // Filme.mkv + 'legenda qualquer.SRT' + 'nota.txt' → 1 opção
 test('única legenda da pasta é sugerida', ...)              // suggested === true mesmo com nome diferente
@@ -184,10 +184,10 @@ test('pasta com vários filmes sugere a do filme certo', ...) // 'Matrix.1999.mk
 test('prefere português quando os nomes empatam', ...)      // 'Filme.en.srt' vs 'Filme.pt-BR.srt' → pt-BR sugerida
 test('nomes com acento e colchetes', ...)                   // 'Ação [2002].mkv' + 'Acao 2002.srt' → sugerida
 ```
-- [ ] **Step 2: Rodar** `npm test`. Expected: FAIL.
-- [ ] **Step 3: Implementar** conforme as assinaturas e o algoritmo acima.
-- [ ] **Step 4: Rodar** `npm test`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat: legendas com qualquer nome e sugestão automática`
+- [x] **Step 2: Rodar** `npm test`. Expected: FAIL.
+- [x] **Step 3: Implementar** conforme as assinaturas e o algoritmo acima.
+- [x] **Step 4: Rodar** `npm test`. Expected: PASS.
+- [x] **Step 5: Commit** `feat: legendas com qualquer nome e sugestão automática`
 
 ---
 
