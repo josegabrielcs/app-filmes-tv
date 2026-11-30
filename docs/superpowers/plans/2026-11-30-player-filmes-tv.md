@@ -205,7 +205,7 @@ test('nomes com acento e colchetes', ...)                   // 'Ação [2002].mk
   - `listSubtitles(videoPath): Promise<SubtitleOption[]>` = `rankSubtitles(video, [...sidecar, ...embedded])`.
   - `loadCues(videoPath, subtitleId): Promise<Cue[]>`: `file:` → lê, decodifica e faz o parse pela extensão; `emb:` → extrai e faz o parse como srt. Usa um cache em memória por `videoPath+subtitleId` (até 20 entradas). Lança `Error('SUBTITLE_NOT_FOUND')` se o id não existir ou se `file:` contiver separador de caminho.
 
-- [ ] **Step 1: Escrever os testes que falham.** No `before`, gerar uma fixture com ffmpeg (pular a suíte com `{ skip }` se `ffmpeg -version` falhar): um vídeo de 3 s (`-f lavfi -i color=black:s=64x64:d=3`) com uma faixa de legenda srt embutida (`language=por`), em `.mkv`.
+- [x] **Step 1: Escrever os testes que falham.** No `before`, gerar uma fixture com ffmpeg (pular a suíte com `{ skip }` se `ffmpeg -version` falhar): um vídeo de 3 s (`-f lavfi -i color=black:s=64x64:d=3`) com uma faixa de legenda srt embutida (`language=por`), em `.mkv`.
 ```js
 test('lista faixa embutida de texto', ...)        // [{id:'emb:1', kind:'embedded', language:'por'}]
 test('loadCues de faixa embutida', ...)           // cues[0].text === 'Olá'
@@ -214,10 +214,10 @@ test('id inválido ou com ../ lança SUBTITLE_NOT_FOUND', ...)
 test('sem ffprobe não quebra', ...)               // ffprobe inexistente (simulado) → []
 ```
   Para simular o ffprobe ausente, `embedded.js` lê os binários de `process.env.FFPROBE_PATH ?? 'ffprobe'` e `process.env.FFMPEG_PATH ?? 'ffmpeg'`.
-- [ ] **Step 2: Rodar** `npm test`. Expected: FAIL.
-- [ ] **Step 3: Implementar** com `child_process.execFile` (`maxBuffer` 50 MB).
-- [ ] **Step 4: Rodar** `npm test`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat: legendas embutidas via ffmpeg`
+- [x] **Step 2: Rodar** `npm test`. Expected: FAIL.
+- [x] **Step 3: Implementar** com `child_process.execFile` (`maxBuffer` 50 MB).
+- [x] **Step 4: Rodar** `npm test`. Expected: PASS.
+- [x] **Step 5: Commit** `feat: legendas embutidas via ffmpeg`
 
 ---
 
