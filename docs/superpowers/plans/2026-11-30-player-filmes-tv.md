@@ -137,7 +137,7 @@ test('aplica padrões e expande ~', ...)
   - `decodeSubtitleBuffer(buf: Buffer): string`. Remove o BOM UTF-8. Tenta `new TextDecoder('utf-8', {fatal: true})` e, se falhar, usa `new TextDecoder('windows-1252')`. Normaliza `\r\n`/`\r` para `\n`.
   - `parseSubtitle(text: string, format: 'srt'|'vtt'|'ass'|'ssa'): Cue[]`, ordenado por `start`. Blocos inválidos são descartados, sem lançar erro.
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [x] **Step 1: Escrever os testes que falham**
 ```js
 test('utf-8 com BOM', ...)          // Buffer [EF BB BF] + 'é' → 'é'
 test('windows-1252', ...)           // Buffer.from([0x4E,0xE3,0x6F,0x20,0xE9]) → 'Não é'
@@ -148,10 +148,10 @@ test('vtt', ...)                    // 'WEBVTT\n\n00:01.000 --> 00:02.000\nOi' �
 test('ass', ...)                    // [Events] Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                                     // 'Dialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,{\\i1}Oi, tudo\\Nbem' → text 'Oi, tudo\nbem'
 ```
-- [ ] **Step 2: Rodar** `npm test`. Expected: FAIL.
-- [ ] **Step 3: Implementar.** No `ass`, ler a linha `Format:` de `[Events]` para achar o índice de `Start`/`End`/`Text`; `Text` é o restante após a N-ésima vírgula. Remover `{...}` e trocar `\N`/`\n` por quebra de linha. No `srt`/`vtt`, separar por linhas em branco e achar a linha com `-->`.
-- [ ] **Step 4: Rodar** `npm test`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat: leitura de legendas srt/vtt/ass com detecção de codificação`
+- [x] **Step 2: Rodar** `npm test`. Expected: FAIL.
+- [x] **Step 3: Implementar.** No `ass`, ler a linha `Format:` de `[Events]` para achar o índice de `Start`/`End`/`Text`; `Text` é o restante após a N-ésima vírgula. Remover `{...}` e trocar `\N`/`\n` por quebra de linha. No `srt`/`vtt`, separar por linhas em branco e achar a linha com `-->`.
+- [x] **Step 4: Rodar** `npm test`. Expected: PASS.
+- [x] **Step 5: Commit** `feat: leitura de legendas srt/vtt/ass com detecção de codificação`
 
 ---
 
