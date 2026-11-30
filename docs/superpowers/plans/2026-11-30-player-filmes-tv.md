@@ -35,7 +35,7 @@
 ```
 package.json
 config.example.json                # { "folders": [...], "port": 8080, "dataFile": "..." }
-spike/spike-server.js              # Task 1 — descartável
+spike/spike-server.mjs              # Task 1 — descartável
 spike/tv-test.html                 # Task 1 — descartável
 docs/spike-results.md              # Task 1 — resultados medidos na TV
 src/server/config.js               # loadConfig
@@ -75,9 +75,9 @@ Tipos compartilhados (JSDoc):
 Objetivo: responder aos 4 riscos do spec **antes** de construir o resto. Sem testes automatizados; o código fica em `spike/` e não é reaproveitado.
 
 **Files:**
-- Create: `spike/spike-server.js`, `spike/tv-test.html`, `docs/spike-results.md`
+- Create: `spike/spike-server.mjs`, `spike/tv-test.html`, `docs/spike-results.md`
 
-- [ ] **Step 1: Escrever `spike/spike-server.js`.** Uso: `node spike/spike-server.js <pasta-com-videos> [porta=8080]`. Ele serve `tv-test.html` em `/`, lista os vídeos da pasta em `/list` (JSON com nomes), serve `/v/<nome>` com suporte a `Range` (206 + `Content-Range`, `Content-Type` por extensão: mp4→`video/mp4`, mkv→`video/x-matroska`, webm→`video/webm`, avi→`video/x-msvideo`, mov→`video/quicktime`, m4v→`video/mp4`) e recebe `POST /log` imprimindo o corpo no terminal. Ao iniciar, imprime os IPs locais (`os.networkInterfaces()`, IPv4 não interno).
+- [ ] **Step 1: Escrever `spike/spike-server.mjs`.** Uso: `node spike/spike-server.mjs <pasta-com-videos> [porta=8080]`. Ele serve `tv-test.html` em `/`, lista os vídeos da pasta em `/list` (JSON com nomes), serve `/v/<nome>` com suporte a `Range` (206 + `Content-Range`, `Content-Type` por extensão: mp4→`video/mp4`, mkv→`video/x-matroska`, webm→`video/webm`, avi→`video/x-msvideo`, mov→`video/quicktime`, m4v→`video/mp4`) e recebe `POST /log` imprimindo o corpo no terminal. Ao iniciar, imprime os IPs locais (`os.networkInterfaces()`, IPv4 não interno).
 - [ ] **Step 2: Escrever `spike/tv-test.html`.** Uma lista de botões, um por vídeo; ao clicar, toca no `<video>`. Um botão "Tela cheia" que chama `requestFullscreen()`/`webkitRequestFullscreen()`. Um painel que mostra cada `keydown` (`key`, `keyCode`) e o envia para `/log`. Os eventos `error`/`playing` do vídeo também vão para `/log`. Também chama `tizen.tvinputdevice` se existir (registrar `MediaPlayPause`) e loga se existe ou não.
 - [ ] **Step 3: Rodar no notebook Linux** com uma pasta contendo pelo menos um `.mp4`, um `.mkv` e, se houver, um `.avi`. Abrir `http://<ip>:8080` no navegador da TV.
   Expected: a página abre na TV, e o terminal recebe as linhas de `/log`.

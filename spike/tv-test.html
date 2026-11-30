@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste TV</title>
+<style>
+  body { background: #111; color: #eee; font: 28px sans-serif; margin: 20px; }
+  button { font-size: 28px; margin: 6px; padding: 10px 18px; }
+  button:focus { outline: 4px solid #fc0; }
+  video { width: 60%; background: #000; display: block; margin-top: 10px; }
+  #keys { font: 22px monospace; white-space: pre; height: 300px; overflow: hidden; border: 1px solid #555; padding: 8px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div>Clique num vídeo. Depois aperte todos os botões do controle (setas, OK, Voltar, ▶ ⏸ ⏩ ⏪, números).</div>
+<div id="list"></div>
+<button id="fs">Tela cheia</button>
+<video id="v" controls></video>
+<div id="keys"></div>
+<script>
+  var v = document.getElementById('v');
+  var keysEl = document.getElementById('keys');
+  function log(msg) {
+    keysEl.textContent = msg + '\n' + keysEl.textContent;
+    var x = new XMLHttpRequest(); x.open('POST', '/log'); x.send(msg);
+  }
+  log('userAgent: ' + navigator.userAgent);
+  log('tizen.tvinputdevice existe? ' + (typeof tizen !== 'undefined' && !!tizen.tvinputdevice));
+  try { tizen.tvinputdevice.registerKey('MediaPlayPause'); log('registrou MediaPlayPause'); } catch (e) {}
+
+  var x = new XMLHttpRequest();
+  x.open('GET', '/list');
+  x.onload = function () {
+    JSON.parse(x.responseText).forEach(function (name) {
+      var b = document.createElement('button');
+      b.textContent = name;
+      b.onclick = function () { log('tocando: ' + name); v.src = '/v/' + encodeURIComponent(name); v.play(); };
+      document.getElementById('list').appendChild(b);
+    });
+  };
+  x.send();
+
+  document.getElementById('fs').onclick = function () {
+    var f = v.requestFullscreen || v.webkitRequestFullscreen || v.webkitEnterFullscreen;
+    if (!f) return log('tela cheia: API não existe');
+    try { var p = f.call(v); if (p && p.then) p.then(function () { log('tela cheia: ok'); }, function (e) { log('tela cheia: falhou ' + e); }); else log('tela cheia: chamada'); }
+    catch (e) { log('tela cheia: erro ' + e); }
+  };
+
+  document.addEventListener('keydown', function (e) { log('tecla key=' + e.key + ' keyCode=' + e.keyCode); });
+  v.addEventListener('playing', function () { log('vídeo: tocando (' + v.videoWidth + 'x' + v.videoHeight + ')'); });
+  v.addEventListener('error', function () { log('vídeo: ERRO código ' + (v.error && v.error.code)); });
+</script>
+</body>
+</html>
