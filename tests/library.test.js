@@ -42,3 +42,13 @@ test('movieId é estável e tem 12 hex', () => {
   assert.equal(movieId(p), movieId(p));
   assert.notEqual(movieId(p), movieId('/home/x/Outro.mkv'));
 });
+
+test('segue atalhos (symlinks) para filmes e pastas', async () => {
+  const real = await tree(['Real.mp4', 'pasta/Dentro.mkv']);
+  const dir = await tree([]);
+  await fs.symlink(path.join(real, 'Real.mp4'), path.join(dir, 'Atalho.mp4'));
+  await fs.symlink(path.join(real, 'pasta'), path.join(dir, 'pasta-atalho'));
+  await fs.symlink(path.join(dir, 'nao-existe.mp4'), path.join(dir, 'Quebrado.mp4'));
+  const movies = await scanLibrary([dir]);
+  assert.deepEqual(movies.map(m => m.title), ['Atalho', 'Dentro']);
+});

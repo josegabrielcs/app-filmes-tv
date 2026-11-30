@@ -24,7 +24,9 @@ function connect() {
   ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws');
   ws.onopen = () => {
     $('conn').hidden = true;
-    send({ type: 'hello', role: 'tv' });
+    // Conta o que está tocando: se o servidor reiniciou, ele retoma daqui; se só a conexão caiu,
+    // a posição da TV vale mais que a do último status.
+    send({ type: 'hello', role: 'tv', current: currentInfo() });
   };
   ws.onmessage = ev => {
     let msg;
@@ -43,6 +45,25 @@ function send(msg) {
 
 function command(cmd) {
   send({ type: 'command', command: cmd });
+}
+
+function currentInfo() {
+  if (!current || !current.ready) return null;
+  return {
+    movieId: current.movieId,
+    position: video.currentTime,
+    duration: isFinite(video.duration) ? video.duration : 0,
+    paused: video.paused,
+    subtitleId: current.subtitleId,
+    offset: current.offset,
+  };
+}
+
+/** Sai do filme: manda a posição exata antes, para o progresso não ficar até 5 s atrasado. */
+function exitMovie() {
+  if (!current) return;
+  sendStatus();
+  command({ type: 'stop', movieId: current.movieId });
 }
 
 // ---------- Lista ----------
@@ -169,7 +190,17 @@ function load(cmd) {
 
 function playVideo() {
   const p = video.play();
-  if (p && p.catch) p.catch(() => {});
+  if (p && p.catch) {
+    p.catch(err => {
+      // Sem um clique na TV (filme iniciado pelo celular ou página recarregada), o navegador
+      // pode barrar o play automático.
+      if (current && err && err.name === 'NotAllowedError') {
+        toast('Aperte ▶ no controle da TV para começar.', 8000);
+        updatePausedBar();
+        sendStatus();
+      }
+    });
+  }
 }
 
 video.addEventListener('loadedmetadata', () => {
@@ -208,8 +239,9 @@ function sendStatus(ended) {
   updatePausedBar();
 }));
 video.addEventListener('ended', () => {
+  if (!current) return;
   sendStatus(true);
-  command({ type: 'stop' });
+  command({ type: 'stop', movieId: current.movieId });
 });
 video.addEventListener('error', () => {
   if (current) toast('Este arquivo não toca na TV.', 8000);
@@ -319,12 +351,12 @@ function toast(text, ms) {
 document.addEventListener('keydown', e => {
   if (!current) return;
   if (e.keyCode === KEY_GREEN) { e.preventDefault(); toggleSubMenu(); }
-  else if (e.keyCode === KEY_YELLOW) { e.preventDefault(); command({ type: 'stop' }); }
+  else if (e.keyCode === KEY_YELLOW) { e.preventDefault(); exitMovie(); }
 });
 // As teclas de mídia (▶ ⏸ ⏪ ⏩) o navegador já aplica sozinho no <video>; não tratar aqui.
 
 $('btn-subs').addEventListener('click', openSubMenu);
-$('btn-exit').addEventListener('click', () => command({ type: 'stop' }));
+$('btn-exit').addEventListener('click', exitMovie);
 $('sub-close').addEventListener('click', closeSubMenu);
 $('refresh').addEventListener('click', async () => {
   await fetch('/api/rescan', { method: 'POST' }).catch(() => {});

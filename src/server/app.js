@@ -16,6 +16,7 @@ const STATIC_MIME = {
 };
 const RESCAN_AFTER_MS = 30_000;
 const FLUSH_EVERY_MS = 10_000;
+const HEARTBEAT_MS = 15_000;
 
 function sendJson(res, status, body) {
   const data = JSON.stringify(body);
@@ -134,7 +135,7 @@ export async function createApp({ folders, progress, webRoot }) {
 
   function handleCommand(command) {
     if (!command || typeof command !== 'object') return;
-    if (command.type === 'play' && typeof command.title !== 'string') {
+    if (command.type === 'play') {
       const movie = byId.get(command.movieId);
       if (!movie) return; // filme desconhecido
       command = { ...command, title: movie.title };
@@ -144,6 +145,22 @@ export async function createApp({ folders, progress, webRoot }) {
     state = result.state;
     if (result.toTv) for (const tv of tvs) send(tv, { type: 'command', command: result.toTv });
     if (command.type === 'setSubtitle' || command.type === 'setOffset') saveProgress(true);
+  }
+
+  /**
+   * A TV conta, no hello, o que está tocando. Se o servidor reiniciou (sem sessão), adota o filme;
+   * se é o mesmo filme, a posição da TV vale mais que a do último status (que pode ter 5 s de atraso).
+   */
+  function adoptTvCurrent(current) {
+    if (!current || typeof current !== 'object' || !byId.has(current.movieId)) return;
+    if (!state.movieId) {
+      const movie = byId.get(current.movieId);
+      state = applyCommand(state, {
+        type: 'play', movieId: movie.id, title: movie.title,
+        subtitleId: current.subtitleId, offset: current.offset, startAt: current.position,
+      }).state;
+    }
+    if (state.movieId === current.movieId) state = applyStatus(state, current);
   }
 
   function handleStatus(msg) {
@@ -157,6 +174,8 @@ export async function createApp({ folders, progress, webRoot }) {
   wss.on('connection', ws => {
     clients.add(ws);
     ws.role = null;
+    ws.alive = true;
+    ws.on('pong', () => { ws.alive = true; });
     ws.on('message', data => {
       let msg;
       try {
@@ -170,6 +189,7 @@ export async function createApp({ folders, progress, webRoot }) {
         if (ws.role === 'tv') {
           tvs.add(ws);
           state = withTvConnected(state, true);
+          adoptTvCurrent(msg.current);
           const load = loadCommandFor(state);
           if (load) send(ws, { type: 'command', command: load });
         }
@@ -261,10 +281,26 @@ export async function createApp({ folders, progress, webRoot }) {
   });
 
   server.on('upgrade', (req, socket, head) => {
-    if (new URL(req.url, 'http://x').pathname !== '/ws') return socket.destroy();
-    wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req));
+    socket.on('error', () => {});
+    try {
+      if (new URL(req.url, 'http://x').pathname !== '/ws') return socket.destroy();
+      wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req));
+    } catch {
+      socket.destroy();
+    }
   });
+
+  // Heartbeat: uma TV que caiu do Wi-Fi sem fechar a conexão é dada como desconectada.
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (ws.alive === false) { ws.terminate(); continue; }
+      ws.alive = false;
+      try { ws.ping(); } catch { /* fechando */ }
+    }
+  }, HEARTBEAT_MS);
+  heartbeat.unref();
   server.on('close', () => {
+    clearInterval(heartbeat);
     for (const ws of wss.clients) ws.terminate();
   });
 

@@ -8,6 +8,7 @@ let state = null;
 let stateAt = 0;       // quando o último state chegou (para estimar a posição entre um status e outro)
 let movies = [];
 let dragging = false;
+let offset = 0; // atraso local: dois toques rápidos somam antes de o state voltar
 const subtitleCache = new Map(); // movieId → SubtitleOption[]
 
 // ---------- Conexão ----------
@@ -48,7 +49,8 @@ function onState(next) {
   $('now').hidden = !state.movieId;
   if (state.movieId) {
     $('now-title').textContent = state.title || '';
-    $('off-value').textContent = formatOffset(state.offset);
+    offset = state.offset;
+    $('off-value').textContent = formatOffset(offset);
     if (movieChanged) fillNowSubtitles();
     else $('now-sub').value = state.subtitleId || '';
   }
@@ -112,9 +114,14 @@ async function fillNowSubtitles() {
 $('toggle').addEventListener('click', () => command({ type: 'toggle' }));
 $('back10').addEventListener('click', () => command({ type: 'seekBy', delta: -10 }));
 $('fwd10').addEventListener('click', () => command({ type: 'seekBy', delta: 10 }));
-$('stop').addEventListener('click', () => command({ type: 'stop' }));
-$('off-minus').addEventListener('click', () => command({ type: 'setOffset', offset: (state ? state.offset : 0) - 0.5 }));
-$('off-plus').addEventListener('click', () => command({ type: 'setOffset', offset: (state ? state.offset : 0) + 0.5 }));
+$('stop').addEventListener('click', () => command({ type: 'stop', movieId: state && state.movieId }));
+function changeOffset(delta) {
+  offset = Math.round((offset + delta) * 2) / 2;
+  $('off-value').textContent = formatOffset(offset);
+  command({ type: 'setOffset', offset });
+}
+$('off-minus').addEventListener('click', () => changeOffset(-0.5));
+$('off-plus').addEventListener('click', () => changeOffset(0.5));
 $('now-sub').addEventListener('change', e => command({ type: 'setSubtitle', subtitleId: e.target.value || null }));
 
 const seek = $('seek');

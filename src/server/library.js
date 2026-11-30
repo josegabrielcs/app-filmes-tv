@@ -11,9 +11,13 @@ export function movieId(absPath) {
   return crypto.createHash('sha1').update(absPath).digest('hex').slice(0, 12);
 }
 
-async function walk(dir, folder, out) {
+async function walk(dir, folder, out, seen) {
   let entries;
   try {
+    // Atalho que aponta para uma pasta acima (loop): pela pasta real, só passa uma vez.
+    const real = await fs.realpath(dir);
+    if (seen.has('real:' + real)) return;
+    seen.add('real:' + real);
     entries = await fs.readdir(dir, { withFileTypes: true });
   } catch {
     return; // pasta ausente, pendrive removido ou sem permissão
@@ -21,9 +25,20 @@ async function walk(dir, folder, out) {
   for (const entry of entries) {
     if (entry.name.startsWith('.')) continue;
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      await walk(full, folder, out);
-    } else if (entry.isFile() && VIDEO_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+    let isDir = entry.isDirectory();
+    let isFile = entry.isFile();
+    if (entry.isSymbolicLink()) {
+      try {
+        const st = await fs.stat(full);
+        isDir = st.isDirectory();
+        isFile = st.isFile();
+      } catch {
+        continue; // atalho quebrado
+      }
+    }
+    if (isDir) {
+      await walk(full, folder, out, seen);
+    } else if (isFile && VIDEO_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
       out.push({ id: movieId(full), title: path.basename(entry.name, path.extname(entry.name)), path: full, folder });
     }
   }
@@ -32,6 +47,7 @@ async function walk(dir, folder, out) {
 /** @returns {Promise<Movie[]>} */
 export async function scanLibrary(folders) {
   const out = [];
-  for (const folder of folders) await walk(path.resolve(folder), path.resolve(folder), out);
+  const seen = new Set();
+  for (const folder of folders) await walk(path.resolve(folder), path.resolve(folder), out, seen);
   return out.sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
 }

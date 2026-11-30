@@ -44,7 +44,14 @@ async function readCues(videoPath, subtitleId) {
 
 /** @returns {Promise<Cue[]>} */
 export async function loadCues(videoPath, subtitleId) {
-  const key = videoPath + '\0' + subtitleId;
+  // O mtime entra na chave: um .srt trocado no disco (mesmo nome) é relido.
+  let mtime = 0;
+  try {
+    const source = subtitleId.startsWith('file:') && !/[\\/]/.test(subtitleId)
+      ? path.join(path.dirname(videoPath), subtitleId.slice(5)) : videoPath;
+    mtime = (await fs.stat(source)).mtimeMs;
+  } catch { /* readCues decide se existe */ }
+  const key = videoPath + '\0' + subtitleId + '\0' + mtime;
   if (cache.has(key)) {
     const cues = cache.get(key);
     cache.delete(key);

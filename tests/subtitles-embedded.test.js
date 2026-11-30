@@ -69,3 +69,12 @@ test('sem ffprobe não quebra', async () => {
     if (old === undefined) delete process.env.FFPROBE_PATH; else process.env.FFPROBE_PATH = old;
   }
 });
+
+test('legenda trocada no disco é relida', async () => {
+  const file = path.join(dir, 'Acao 2002.srt');
+  assert.equal((await loadCues(video, 'file:Acao 2002.srt'))[0].text, 'Não é');
+  await fs.writeFile(file, '1\n00:00:01,000 --> 00:00:02,000\nNova\n');
+  const later = new Date(Date.now() + 5000);
+  await fs.utimes(file, later, later);
+  assert.equal((await loadCues(video, 'file:Acao 2002.srt'))[0].text, 'Nova');
+});

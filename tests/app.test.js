@@ -217,3 +217,72 @@ test('mensagem inválida não derruba', async () => {
     assert.equal((await fetch(t.base + '/api/movies')).status, 200);
   } finally { await t.close(); }
 });
+
+test('upgrade com URL inválida não derruba o servidor', async () => {
+  const t = await setup();
+  try {
+    const net = await import('node:net');
+    await new Promise(resolve => {
+      const s = net.connect(t.app.server.address().port, '127.0.0.1', () => {
+        s.write('GET //[ HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
+      });
+      s.on('close', resolve);
+      s.on('error', resolve);
+      setTimeout(() => { s.destroy(); resolve(); }, 500);
+    });
+    assert.equal((await fetch(t.base + '/api/movies')).status, 200);
+  } finally { await t.close(); }
+});
+
+test('servidor reiniciado adota o filme que a TV já está tocando', async () => {
+  const t = await setup();
+  try {
+    const remote = await t.connect('remote');
+    const ws = new WebSocket(t.base.replace('http', 'ws') + '/ws');
+    ws.messages = [];
+    ws.on('message', d => ws.messages.push(JSON.parse(d)));
+    await new Promise(r => ws.once('open', r));
+    ws.send(JSON.stringify({ type: 'hello', role: 'tv',
+      current: { movieId: t.id, position: 700, duration: 6000, paused: false, subtitleId: 'file:Acao 2002.srt', offset: 1 } }));
+    const s = (await waitFor(remote, m => m.type === 'state' && m.state.movieId === t.id)).state;
+    assert.equal(s.position, 700);
+    assert.equal(s.paused, false);
+    assert.equal(s.offset, 1);
+    assert.equal(s.title, 'Ação [2002]');
+    const load = await waitFor(ws, m => m.type === 'command');
+    assert.equal(load.command.startAt, 700);
+    ws.terminate();
+  } finally { await t.close(); }
+});
+
+test('TV que reconecta no mesmo filme impõe a posição dela', async () => {
+  const t = await setup();
+  try {
+    const tv1 = await t.connect('tv');
+    tv1.send(JSON.stringify({ type: 'command', command: { type: 'play', movieId: t.id, startAt: 100 } }));
+    await waitFor(tv1, m => m.type === 'command' && m.command.type === 'load');
+    tv1.terminate();
+    const ws = new WebSocket(t.base.replace('http', 'ws') + '/ws');
+    ws.messages = [];
+    ws.on('message', d => ws.messages.push(JSON.parse(d)));
+    await new Promise(r => ws.once('open', r));
+    ws.send(JSON.stringify({ type: 'hello', role: 'tv',
+      current: { movieId: t.id, position: 130, duration: 6000, paused: false, subtitleId: null, offset: 0 } }));
+    const load = await waitFor(ws, m => m.type === 'command');
+    assert.equal(load.command.startAt, 130);
+    assert.equal((await waitFor(ws, m => m.type === 'state' && m.state.tvConnected)).state.paused, false);
+    ws.terminate();
+  } finally { await t.close(); }
+});
+
+test('play de filme desconhecido é ignorado', async () => {
+  const t = await setup();
+  try {
+    const remote = await t.connect('remote');
+    remote.send(JSON.stringify({ type: 'command', command: { type: 'play', movieId: '__proto__', title: 'x' } }));
+    remote.send(JSON.stringify({ type: 'command', command: { type: 'play', movieId: t.id, title: 'Outro nome' } }));
+    const s = (await waitFor(remote, m => m.type === 'state' && m.state.movieId)).state;
+    assert.equal(s.movieId, t.id);
+    assert.equal(s.title, 'Ação [2002]');
+  } finally { await t.close(); }
+});

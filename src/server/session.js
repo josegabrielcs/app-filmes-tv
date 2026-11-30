@@ -58,6 +58,7 @@ export function applyCommand(state, cmd) {
       return { state: { ...state, offset }, toTv: { type: 'offset', offset } };
     }
     case 'stop':
+      if (cmd.movieId && cmd.movieId !== state.movieId) return none; // stop atrasado de outro filme
       return { state: { ...initialState(), tvConnected: state.tvConnected }, toTv: { type: 'stop' } };
     default:
       return none;

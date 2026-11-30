@@ -125,3 +125,10 @@ test('comando sem TV ainda muda o estado', () => {
   assert.equal(state.tvConnected, false);
   assert.equal(state.movieId, 'm1');
 });
+
+test('stop de outro filme é ignorado', () => {
+  const r = applyCommand(playing(), { type: 'stop', movieId: 'outro' });
+  assert.equal(r.state.movieId, 'm1');
+  assert.equal(r.toTv, null);
+  assert.equal(applyCommand(playing(), { type: 'stop', movieId: 'm1' }).state.movieId, null);
+});
