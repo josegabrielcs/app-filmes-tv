@@ -319,7 +319,7 @@ WebSocket em `/ws` (`ws` com `noServer`, no evento `upgrade`):
 
 `index.js`: `loadConfig(process.argv[2] ?? 'config.json')`, abre o `ProgressStore`, chama `createApp`, faz `listen` e imprime `TV: http://<ip>:<port>/tv` e `Celular: http://<ip>:<port>/`, com o QR do endereço do celular (`qrcode-terminal`, `{small:true}`).
 
-- [ ] **Step 1: Escrever os testes que falham.** Cada teste sobe `createApp` com uma pasta temporária (vídeo de bytes falsos `0..999`, nome `'Ação [2002].mp4'`) e `listen(0)`, e usa `fetch` e o cliente `ws`.
+- [x] **Step 1: Escrever os testes que falham.** Cada teste sobe `createApp` com uma pasta temporária (vídeo de bytes falsos `0..999`, nome `'Ação [2002].mp4'`) e `listen(0)`, e usa `fetch` e o cliente `ws`.
 ```js
 test('lista filmes com progresso', ...)
 test('Range devolve 206 com os bytes certos', ...)    // Range: bytes=10-19 → 206, Content-Range 'bytes 10-19/1000', corpo = bytes 10..19
@@ -330,11 +330,11 @@ test('remote sem TV: state.tvConnected false', ...)
 test('TV que conecta depois recebe load do filme pendente', ...)
 test('status da TV atualiza o progresso', ...)          // envia status position 600 duration 6000 → GET /api/movies mostra progress.position 600
 ```
-- [ ] **Step 2: Rodar** `npm test`. Expected: FAIL.
-- [ ] **Step 3: Implementar `app.js` e `index.js`.** Para servir estáticos: `fs.createReadStream` com um mapa de MIME (html, js, css). Rejeitar caminhos que, depois de `path.resolve`, saiam de `webRoot`.
-- [ ] **Step 4: Rodar** `npm test`. Expected: PASS.
-- [ ] **Step 5: Teste manual:** `cp config.example.json config.json`, ajustar as pastas, `npm start`. Abrir `http://localhost:8080/api/movies`. Expected: JSON com os filmes.
-- [ ] **Step 6: Commit** `feat: servidor HTTP e WebSocket`
+- [x] **Step 2: Rodar** `npm test`. Expected: FAIL.
+- [x] **Step 3: Implementar `app.js` e `index.js`.** Para servir estáticos: `fs.createReadStream` com um mapa de MIME (html, js, css). Rejeitar caminhos que, depois de `path.resolve`, saiam de `webRoot`.
+- [x] **Step 4: Rodar** `npm test`. Expected: PASS.
+- [x] **Step 5: Teste manual:** `cp config.example.json config.json`, ajustar as pastas, `npm start`. Abrir `http://localhost:8080/api/movies`. Expected: JSON com os filmes.
+- [x] **Step 6: Commit** `feat: servidor HTTP e WebSocket`
 
 ---
 

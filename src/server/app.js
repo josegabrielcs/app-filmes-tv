@@ -1,0 +1,272 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { WebSocketServer } from 'ws';
+import { scanLibrary } from './library.js';
+import { listSubtitles, loadCues } from './subtitles/index.js';
+import { initialState, applyCommand, applyStatus, withTvConnected, loadCommandFor } from './session.js';
+
+const VIDEO_MIME = {
+  '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mkv': 'video/x-matroska',
+  '.webm': 'video/webm', '.mov': 'video/quicktime',
+};
+const STATIC_MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
+};
+const RESCAN_AFTER_MS = 30_000;
+const FLUSH_EVERY_MS = 10_000;
+
+function sendJson(res, status, body) {
+  const data = JSON.stringify(body);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(data);
+}
+
+const notFound = (res, what = 'não encontrado') => sendJson(res, 404, { error: what });
+
+function pipeFile(res, file, options) {
+  const stream = fs.createReadStream(file, options);
+  stream.on('error', () => res.destroy());
+  res.on('close', () => stream.destroy());
+  stream.pipe(res);
+}
+
+function sendVideo(req, res, file) {
+  let stat;
+  try {
+    stat = fs.statSync(file);
+  } catch {
+    return notFound(res, 'arquivo de vídeo não encontrado');
+  }
+  if (!stat.isFile()) return notFound(res, 'arquivo de vídeo não encontrado');
+  const size = stat.size;
+  const headers = {
+    'Content-Type': VIDEO_MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
+    'Accept-Ranges': 'bytes',
+  };
+  const m = /^bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+  if (!m || (!m[1] && !m[2])) {
+    res.writeHead(200, { ...headers, 'Content-Length': size });
+    return req.method === 'HEAD' ? res.end() : pipeFile(res, file);
+  }
+  let start;
+  let end;
+  if (m[1]) {
+    start = Number(m[1]);
+    end = m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  } else {
+    start = Math.max(0, size - Number(m[2]));
+    end = size - 1;
+  }
+  if (start >= size || start > end) {
+    res.writeHead(416, { ...headers, 'Content-Range': `bytes */${size}` });
+    return res.end();
+  }
+  res.writeHead(206, { ...headers, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${size}` });
+  return req.method === 'HEAD' ? res.end() : pipeFile(res, file, { start, end });
+}
+
+/** Serve um arquivo de `root`, recusando caminhos que saiam dela. */
+function sendStatic(res, root, relPath) {
+  const base = path.resolve(root);
+  const file = path.resolve(base, '.' + path.sep + (relPath || 'index.html'));
+  if (file !== base && !file.startsWith(base + path.sep)) return notFound(res);
+  let stat;
+  try {
+    stat = fs.statSync(file);
+  } catch {
+    return notFound(res);
+  }
+  const target = stat.isDirectory() ? path.join(file, 'index.html') : file;
+  if (!fs.existsSync(target)) return notFound(res);
+  res.writeHead(200, {
+    'Content-Type': STATIC_MIME[path.extname(target).toLowerCase()] || 'application/octet-stream',
+    'Cache-Control': 'no-cache',
+  });
+  pipeFile(res, target);
+}
+
+/**
+ * @param {{ folders: string[], progress: import('./progress.js').ProgressStore, webRoot: string }} options
+ */
+export async function createApp({ folders, progress, webRoot }) {
+  let movies = [];
+  let byId = new Map();
+  let lastScan = 0;
+
+  async function rescan() {
+    movies = await scanLibrary(folders);
+    byId = new Map(movies.map(m => [m.id, m]));
+    lastScan = Date.now();
+  }
+  await rescan();
+
+  async function findMovie(id) {
+    if (!byId.has(id) && Date.now() - lastScan > 2000) await rescan();
+    return byId.get(id) || null;
+  }
+
+  // ---------- Sessão e WebSocket ----------
+  let state = initialState();
+  const tvs = new Set();
+  const clients = new Set();
+  let lastFlush = 0;
+
+  function send(ws, msg) {
+    if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
+  }
+
+  function broadcastState() {
+    for (const ws of clients) send(ws, { type: 'state', state });
+  }
+
+  function saveProgress(force) {
+    if (!state.movieId) return;
+    progress.update(state.movieId, {
+      position: state.position, duration: state.duration, subtitleId: state.subtitleId, offset: state.offset,
+    });
+    if (force || Date.now() - lastFlush >= FLUSH_EVERY_MS) {
+      lastFlush = Date.now();
+      progress.flush().catch(err => console.error('Erro ao gravar progresso:', err.message));
+    }
+  }
+
+  function handleCommand(command) {
+    if (!command || typeof command !== 'object') return;
+    if (command.type === 'play' && typeof command.title !== 'string') {
+      const movie = byId.get(command.movieId);
+      if (!movie) return; // filme desconhecido
+      command = { ...command, title: movie.title };
+    }
+    if (command.type === 'stop') saveProgress(true);
+    const result = applyCommand(state, command);
+    state = result.state;
+    if (result.toTv) for (const tv of tvs) send(tv, { type: 'command', command: result.toTv });
+    if (command.type === 'setSubtitle' || command.type === 'setOffset') saveProgress(true);
+  }
+
+  function handleStatus(msg) {
+    if (msg.movieId && msg.movieId !== state.movieId) return; // status atrasado de outro filme
+    const wasPaused = state.paused;
+    state = applyStatus(state, msg);
+    saveProgress(state.paused && !wasPaused);
+  }
+
+  const wss = new WebSocketServer({ noServer: true });
+  wss.on('connection', ws => {
+    clients.add(ws);
+    ws.role = null;
+    ws.on('message', data => {
+      let msg;
+      try {
+        msg = JSON.parse(data.toString());
+      } catch {
+        return;
+      }
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'hello') {
+        ws.role = msg.role === 'tv' ? 'tv' : 'remote';
+        if (ws.role === 'tv') {
+          tvs.add(ws);
+          state = withTvConnected(state, true);
+          const load = loadCommandFor(state);
+          if (load) send(ws, { type: 'command', command: load });
+        }
+      } else if (msg.type === 'command') {
+        handleCommand(msg.command);
+      } else if (msg.type === 'status' && ws.role === 'tv') {
+        handleStatus(msg);
+      } else {
+        return;
+      }
+      broadcastState();
+    });
+    ws.on('close', () => {
+      clients.delete(ws);
+      if (tvs.delete(ws) && tvs.size === 0) {
+        saveProgress(true);
+        state = { ...withTvConnected(state, false), paused: true };
+        broadcastState();
+      }
+    });
+    ws.on('error', () => {});
+    send(ws, { type: 'state', state });
+  });
+
+  // ---------- HTTP ----------
+  async function handle(req, res) {
+    const url = new URL(req.url, 'http://x');
+    let pathname;
+    try {
+      pathname = decodeURIComponent(url.pathname);
+    } catch {
+      return notFound(res);
+    }
+    const parts = url.pathname.split('/').filter(Boolean);
+
+    if (parts[0] === 'api') {
+      if (req.method === 'GET' && parts.length === 2 && parts[1] === 'movies') {
+        if (Date.now() - lastScan > RESCAN_AFTER_MS) await rescan();
+        return sendJson(res, 200, movies.map(m => ({ id: m.id, title: m.title, progress: progress.get(m.id) })));
+      }
+      if (req.method === 'POST' && parts.length === 2 && parts[1] === 'rescan') {
+        await rescan();
+        res.writeHead(204);
+        return res.end();
+      }
+      if (req.method === 'GET' && parts[1] === 'movies' && parts[3] === 'subtitles') {
+        const movie = await findMovie(parts[2]);
+        if (!movie) return notFound(res, 'filme não encontrado');
+        if (parts.length === 4) {
+          const options = await listSubtitles(movie.path);
+          return sendJson(res, 200, options.map(({ path: _p, ...rest }) => rest));
+        }
+        if (parts.length === 6 && parts[5] === 'cues') {
+          let subId;
+          try {
+            subId = decodeURIComponent(parts[4]);
+          } catch {
+            return notFound(res, 'legenda não encontrada');
+          }
+          try {
+            return sendJson(res, 200, await loadCues(movie.path, subId));
+          } catch (err) {
+            if (err.message === 'SUBTITLE_NOT_FOUND') return notFound(res, 'legenda não encontrada');
+            throw err;
+          }
+        }
+      }
+      return notFound(res);
+    }
+
+    if (req.method !== 'GET' && req.method !== 'HEAD') return notFound(res);
+
+    if (parts[0] === 'media' && parts.length === 2) {
+      const movie = await findMovie(parts[1]);
+      if (!movie) return notFound(res, 'filme não encontrado');
+      return sendVideo(req, res, movie.path);
+    }
+    if (pathname === '/tv' || pathname.startsWith('/tv/')) return sendStatic(res, path.join(webRoot, 'tv'), pathname.slice(4));
+    if (pathname.startsWith('/shared/')) return sendStatic(res, path.join(webRoot, 'shared'), pathname.slice(8));
+    return sendStatic(res, path.join(webRoot, 'remote'), pathname.slice(1));
+  }
+
+  const server = http.createServer((req, res) => {
+    handle(req, res).catch(err => {
+      console.error('Erro em', req.url, err);
+      if (!res.headersSent) sendJson(res, 500, { error: 'erro interno' });
+      else res.destroy();
+    });
+  });
+
+  server.on('upgrade', (req, socket, head) => {
+    if (new URL(req.url, 'http://x').pathname !== '/ws') return socket.destroy();
+    wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req));
+  });
+  server.on('close', () => {
+    for (const ws of wss.clients) ws.terminate();
+  });
+
+  return { server, rescan };
+}
