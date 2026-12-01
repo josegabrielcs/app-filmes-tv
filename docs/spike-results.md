@@ -37,8 +37,9 @@ O navegador da TV consome a maior parte das teclas: **as setas movem o cursor do
 | ⏩ (avançar) | só `keyup` | `XF86AudioNext` | 417 | o navegador avança ~17 s sozinho |
 | Verde | `keydown` + `keyup` | `XF86Green` | 404 | livre para a página usar |
 | Amarelo | `keydown` + `keyup` | `XF86Yellow` | 405 | livre para a página usar |
+| Azul | `keydown` | | 406 | testado em 2026-12-01: libera a tela cheia (`requestFullscreen`) sem clique |
 
-As teclas de mídia já agem sozinhas sobre o `<video>`. A página **não** deve tratá-las de novo, porque ação dupla desfaz a do navegador. Basta observar os eventos `play`/`pause`/`seeking` do vídeo e mandar o `status`. Vermelho e azul não foram testados (devem ser 403 e 406).
+As teclas de mídia já agem sozinhas sobre o `<video>`. A página **não** deve tratá-las de novo, porque ação dupla desfaz a do navegador. Basta observar os eventos `play`/`pause`/`seeking` do vídeo e mandar o `status`. O vermelho não foi testado (deve ser 403).
 
 ## Tela cheia
 
