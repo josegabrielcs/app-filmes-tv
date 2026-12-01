@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { decodeSubtitleBuffer } from './decode.js';
 import { parseSubtitle } from './parse.js';
-import { listSidecarSubtitles, rankSubtitles, SUBTITLE_EXTENSIONS } from './sidecar.js';
+import { listSidecarSubtitles, rankSubtitles, sidecarPath } from './sidecar.js';
 import { listEmbeddedSubtitles, extractEmbeddedSubtitle } from './embedded.js';
 
 /** @typedef {import('./parse.js').Cue} Cue */
@@ -22,15 +22,15 @@ function notFound() {
 async function readCues(videoPath, subtitleId) {
   if (subtitleId.startsWith('file:')) {
     const name = subtitleId.slice(5);
-    const ext = path.extname(name).toLowerCase();
-    if (!name || name !== path.basename(name) || /[\\/]/.test(name) || name === '..' || !SUBTITLE_EXTENSIONS.has(ext)) throw notFound();
+    const file = sidecarPath(videoPath, name);
+    if (!file) throw notFound();
     let buf;
     try {
-      buf = await fs.readFile(path.join(path.dirname(videoPath), name));
+      buf = await fs.readFile(file);
     } catch {
       throw notFound();
     }
-    return parseSubtitle(decodeSubtitleBuffer(buf), ext.slice(1));
+    return parseSubtitle(decodeSubtitleBuffer(buf), path.extname(name).toLowerCase().slice(1));
   }
   if (subtitleId.startsWith('emb:')) {
     const index = Number(subtitleId.slice(4));
@@ -47,9 +47,8 @@ export async function loadCues(videoPath, subtitleId) {
   // O mtime entra na chave: um .srt trocado no disco (mesmo nome) é relido.
   let mtime = 0;
   try {
-    const source = subtitleId.startsWith('file:') && !/[\\/]/.test(subtitleId)
-      ? path.join(path.dirname(videoPath), subtitleId.slice(5)) : videoPath;
-    mtime = (await fs.stat(source)).mtimeMs;
+    const source = subtitleId.startsWith('file:') ? sidecarPath(videoPath, subtitleId.slice(5)) : videoPath;
+    if (source) mtime = (await fs.stat(source)).mtimeMs;
   } catch { /* readCues decide se existe */ }
   const key = videoPath + '\0' + subtitleId + '\0' + mtime;
   if (cache.has(key)) {

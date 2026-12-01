@@ -135,9 +135,22 @@ function showList() {
 
 // ---------- Filme ----------
 
+function isFullscreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+// A tela cheia só é aceita logo após um clique na própria TV. Um filme iniciado pelo celular
+// não tem esse clique, então os botões de tela cheia ficam à mostra enquanto ela estiver
+// desligada. Como ela vale para a página inteira, ligada na lista continua ligada nos filmes.
+function updateFullscreenButtons() {
+  const off = !isFullscreen();
+  $('fs-list').hidden = !off;
+  $('fs-movie').hidden = !(off && current);
+}
+
 function enterFullscreen() {
   const el = document.documentElement;
-  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  if (isFullscreen()) return;
   const f = el.requestFullscreen || el.webkitRequestFullscreen;
   if (!f) return;
   try {
@@ -180,6 +193,7 @@ function load(cmd) {
     return;
   }
   current = { movieId: cmd.movieId, subtitleId: null, offset: cmd.offset || 0, cues: [], ready: false, pendingStart: cmd.startAt || 0 };
+  updateFullscreenButtons();
   subtitleOptions = null;
   closeSubMenu();
   subtitleEl.textContent = '';
@@ -219,6 +233,7 @@ function stopMovie() {
   video.load();
   subtitleEl.textContent = '';
   $('paused-bar').hidden = true;
+  updateFullscreenButtons();
   showList();
 }
 
@@ -355,6 +370,10 @@ document.addEventListener('keydown', e => {
 });
 // As teclas de mídia (▶ ⏸ ⏪ ⏩) o navegador já aplica sozinho no <video>; não tratar aqui.
 
+$('fs-list').addEventListener('click', enterFullscreen);
+$('fs-movie').addEventListener('click', enterFullscreen);
+document.addEventListener('fullscreenchange', updateFullscreenButtons);
+document.addEventListener('webkitfullscreenchange', updateFullscreenButtons);
 $('btn-subs').addEventListener('click', openSubMenu);
 $('btn-exit').addEventListener('click', exitMovie);
 $('sub-close').addEventListener('click', closeSubMenu);
@@ -365,5 +384,6 @@ $('refresh').addEventListener('click', async () => {
 
 video.setAttribute('controlsList', 'nofullscreen'); // a tela cheia é a da página, para a legenda aparecer
 
+updateFullscreenButtons();
 loadMovies();
 connect();

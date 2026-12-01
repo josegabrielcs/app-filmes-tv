@@ -25,6 +25,7 @@ button.small { font-size: 3vh; padding: 1vh 2.2vh; }
 /* ---------- Lista ---------- */
 #list-screen { height: 100%; overflow-y: auto; padding: 4vh 6vw; }
 .list-header { display: flex; align-items: center; justify-content: space-between; }
+.list-actions { display: flex; gap: 2vw; }
 h1 { font-size: 6vh; margin: 0 0 3vh; }
 #movies { list-style: none; margin: 0; padding: 0; }
 #movies li { margin-bottom: 2.2vh; }
@@ -74,6 +75,13 @@ h1 { font-size: 6vh; margin: 0 0 3vh; }
 .sub-menu li { margin-bottom: 1.2vh; }
 .sub-menu li button { width: 100%; text-align: left; font-size: 3.4vh; }
 .sub-menu li button.current { border-color: #4c4; }
+.fs-movie {
+  position: absolute;
+  bottom: 3vh; left: 50%;
+  transform: translateX(-50%);
+  font-size: 3.4vh;
+  background: rgba(30, 30, 30, 0.85);
+}
 .toast {
   position: absolute; top: 3vh; right: 3vw;
   background: rgba(0, 0, 0, 0.75); padding: 1vh 2vw; border-radius: 1vh; font-size: 3.2vh;

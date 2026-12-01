@@ -13,7 +13,7 @@ Medido na TV (veja `docs/spike-results.md`): `.mp4`, `.mkv` (H.264 ou HEVC, com 
 ffmpeg -i filme.avi -c:v libx264 -crf 20 -c:a aac filme.mp4
 ```
 
-Legendas: qualquer `.srt`, `.vtt`, `.ass` ou `.ssa` na mesma pasta do filme (o app sugere a mais parecida com o nome do filme) e as legendas de texto embutidas no `.mkv`/`.mp4`.
+Legendas: qualquer `.srt`, `.vtt`, `.ass` ou `.ssa` na mesma pasta do filme ou numa subpasta `Subs`, `Subtitles` ou `Legendas` dela, e as legendas de texto embutidas no `.mkv`/`.mp4`. O app sugere a mais parecida com o nome do filme, de preferência em português. Legendas com menos de 100 falas (as "forçadas", que só traduzem trechos em outra língua) aparecem como "(poucas falas)" no fim da lista e não são sugeridas.
 
 ## Instalação
 
@@ -111,6 +111,8 @@ e rode `sudo systemctl restart systemd-logind` (isso encerra a sessão gráfica;
 1. Abra o navegador da TV e acesse `http://<ip-do-notebook>:8080/tv`.
 2. Salve como favorito, para abrir direto da próxima vez.
 3. Escolha o filme com o cursor do controle (setas) e o OK.
+
+**Tela cheia:** o navegador só liga a tela cheia depois de um clique na própria TV. Ao abrir a página, clique uma vez em **"Tela cheia"** no topo da lista: ela continua ligada para os filmes que você iniciar pelo celular. Se um filme começar sem tela cheia, aparece embaixo o botão **"Clique para tela cheia"**.
 
 Durante o filme:
 

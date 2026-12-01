@@ -142,6 +142,8 @@ test('legendas sem path e cues de legenda da pasta', async () => {
     assert.deepEqual(cues, [{ start: 1, end: 2, text: 'Olá' }]);
     const bad = await fetch(`${t.base}/api/movies/${t.id}/subtitles/${encodeURIComponent('file:../segredo.txt')}/cues`);
     assert.equal(bad.status, 404);
+    const badSub = await fetch(`${t.base}/api/movies/${t.id}/subtitles/${encodeURIComponent('file:Subs/../../segredo.srt')}/cues`);
+    assert.equal(badSub.status, 404);
     assert.equal((await fetch(`${t.base}/api/movies/xyz/subtitles`)).status, 404);
   } finally { await t.close(); }
 });

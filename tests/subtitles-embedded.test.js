@@ -40,7 +40,10 @@ test('listSubtitles junta pasta e embutidas, com uma sugerida', { skip: !hasFfmp
   const opts = await listSubtitles(video);
   assert.deepEqual(opts.map(o => o.id).sort(), ['emb:1', 'file:Acao 2002.srt']);
   assert.equal(opts.filter(o => o.suggested).length, 1);
-  assert.equal(opts[0].id, 'file:Acao 2002.srt');
+  // O .srt da pasta tem uma fala só (poucas falas): a faixa embutida em português vem antes.
+  assert.equal(opts[0].id, 'emb:1');
+  assert.equal(opts[0].suggested, true);
+  assert.equal(opts[1].sparse, true);
 });
 
 test('loadCues de faixa embutida', { skip: !hasFfmpeg && 'ffmpeg ausente' }, async () => {

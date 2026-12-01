@@ -12,7 +12,10 @@
 <section id="list-screen">
   <header class="list-header">
     <h1>Filmes</h1>
-    <button id="refresh" class="small">Atualizar lista</button>
+    <div class="list-actions">
+      <button id="fs-list" class="small" hidden>Tela cheia</button>
+      <button id="refresh" class="small">Atualizar lista</button>
+    </div>
   </header>
   <p id="list-empty" class="muted" hidden>Nenhum filme encontrado nas pastas do notebook.</p>
   <ul id="movies"></ul>
@@ -32,6 +35,7 @@
     <ul id="sub-options"></ul>
     <button id="sub-close" class="small">Fechar</button>
   </div>
+  <button id="fs-movie" class="fs-movie" hidden>Clique para tela cheia</button>
   <div id="toast" class="toast" hidden></div>
 </section>
 
