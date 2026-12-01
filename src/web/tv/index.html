@@ -13,7 +13,7 @@
   <header class="list-header">
     <h1>Filmes</h1>
     <div class="list-actions">
-      <button id="fs-list" class="small" hidden>Tela cheia</button>
+      <span id="fs-hint" class="muted" hidden>Azul: tela cheia</span>
       <button id="refresh" class="small">Atualizar lista</button>
     </div>
   </header>
@@ -26,7 +26,7 @@
   <div id="subtitle" class="subtitle"></div>
   <div id="paused-bar" class="paused-bar" hidden>
     <span id="paused-time"></span>
-    <span class="hint">Verde: legendas · Amarelo: sair</span>
+    <span class="hint">Verde: legendas · Amarelo: sair · Azul: tela cheia</span>
     <button id="btn-subs" class="small">Legendas</button>
     <button id="btn-exit" class="small">Sair do filme</button>
   </div>
@@ -35,7 +35,6 @@
     <ul id="sub-options"></ul>
     <button id="sub-close" class="small">Fechar</button>
   </div>
-  <button id="fs-movie" class="fs-movie" hidden>Clique para tela cheia</button>
   <div id="toast" class="toast" hidden></div>
 </section>
 

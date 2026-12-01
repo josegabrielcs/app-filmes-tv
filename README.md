@@ -112,7 +112,7 @@ e rode `sudo systemctl restart systemd-logind` (isso encerra a sessão gráfica;
 2. Salve como favorito, para abrir direto da próxima vez.
 3. Escolha o filme com o cursor do controle (setas) e o OK.
 
-**Tela cheia:** o navegador só liga a tela cheia depois de um clique na própria TV. Ao abrir a página, clique uma vez em **"Tela cheia"** no topo da lista: ela continua ligada para os filmes que você iniciar pelo celular. Se um filme começar sem tela cheia, aparece embaixo o botão **"Clique para tela cheia"**.
+**Tela cheia:** o navegador só liga a tela cheia depois de um clique ou tecla na própria TV, por isso o filme iniciado pelo celular pode começar sem ela. Aperte o **azul** do controle, na lista ou no filme, para ligar ou desligar a tela cheia. Ligada na lista, ela continua ligada nos filmes iniciados pelo celular.
 
 Durante o filme:
 
@@ -122,6 +122,7 @@ Durante o filme:
 | ⏪ / ⏩ | volta / avança |
 | **Verde** | abre e fecha a lista de legendas |
 | **Amarelo** | sai do filme e volta para a lista |
+| **Azul** | liga e desliga a tela cheia (também na lista) |
 
 O navegador da TV não deixa a página usar as setas, o OK e o Voltar, por isso as teclas coloridas. Com o filme pausado, aparecem também os botões "Legendas" e "Sair do filme", que dá para clicar com o cursor.
 

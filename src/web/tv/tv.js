@@ -5,6 +5,7 @@ import { findCue, formatTime } from '/shared/cues.js';
 
 const KEY_GREEN = 404;  // abre/fecha as legendas
 const KEY_YELLOW = 405; // sai do filme
+const KEY_BLUE = 406;   // liga/desliga a tela cheia
 const STATUS_EVERY_MS = 5000;
 
 const $ = id => document.getElementById(id);
@@ -139,24 +140,38 @@ function isFullscreen() {
   return !!(document.fullscreenElement || document.webkitFullscreenElement);
 }
 
-// A tela cheia só é aceita logo após um clique na própria TV. Um filme iniciado pelo celular
-// não tem esse clique, então os botões de tela cheia ficam à mostra enquanto ela estiver
-// desligada. Como ela vale para a página inteira, ligada na lista continua ligada nos filmes.
-function updateFullscreenButtons() {
-  const off = !isFullscreen();
-  $('fs-list').hidden = !off;
-  $('fs-movie').hidden = !(off && current);
+// A tela cheia só é aceita logo após um clique ou tecla na própria TV. Um filme iniciado pelo
+// celular não tem esse gesto, então a TV avisa para apertar o azul. Como a tela cheia vale
+// para a página inteira, ligada na lista continua ligada nos filmes.
+function updateFullscreenHint() {
+  $('fs-hint').hidden = isFullscreen();
 }
 
-function enterFullscreen() {
+/** onFail: chamado se o navegador recusar (sem gesto do usuário na TV). */
+function enterFullscreen(onFail) {
   const el = document.documentElement;
   if (isFullscreen()) return;
   const f = el.requestFullscreen || el.webkitRequestFullscreen;
-  if (!f) return;
+  const fail = typeof onFail === 'function' ? onFail : function () {};
+  if (!f) return fail();
   try {
     const p = f.call(el);
+    if (p && p.catch) p.catch(fail);
+  } catch (e) { fail(); }
+}
+
+function exitFullscreen() {
+  const f = document.exitFullscreen || document.webkitExitFullscreen;
+  if (!f || !isFullscreen()) return;
+  try {
+    const p = f.call(document);
     if (p && p.catch) p.catch(() => {});
-  } catch (e) { /* sem gesto do usuário: segue sem tela cheia */ }
+  } catch (e) { /* já saiu */ }
+}
+
+function toggleFullscreen() {
+  if (isFullscreen()) exitFullscreen();
+  else enterFullscreen(() => toast('A TV não deixou ligar a tela cheia.', 5000));
 }
 
 function handleCommand(cmd) {
@@ -184,7 +199,7 @@ function handleCommand(cmd) {
 function load(cmd) {
   $('list-screen').hidden = true;
   $('movie-screen').hidden = false;
-  enterFullscreen();
+  enterFullscreen(() => toast('Aperte o botão azul para tela cheia.', 6000));
   // Mesma TV reconectando no meio do mesmo filme: não recarrega o vídeo.
   if (current && current.movieId === cmd.movieId && video.getAttribute('src')) {
     if (current.subtitleId !== cmd.subtitleId) setSubtitle(cmd.subtitleId);
@@ -193,7 +208,6 @@ function load(cmd) {
     return;
   }
   current = { movieId: cmd.movieId, subtitleId: null, offset: cmd.offset || 0, cues: [], ready: false, pendingStart: cmd.startAt || 0 };
-  updateFullscreenButtons();
   subtitleOptions = null;
   closeSubMenu();
   subtitleEl.textContent = '';
@@ -233,7 +247,6 @@ function stopMovie() {
   video.load();
   subtitleEl.textContent = '';
   $('paused-bar').hidden = true;
-  updateFullscreenButtons();
   showList();
 }
 
@@ -364,16 +377,15 @@ function toast(text, ms) {
 // ---------- Teclas e botões ----------
 
 document.addEventListener('keydown', e => {
+  if (e.keyCode === KEY_BLUE) { e.preventDefault(); toggleFullscreen(); return; }
   if (!current) return;
   if (e.keyCode === KEY_GREEN) { e.preventDefault(); toggleSubMenu(); }
   else if (e.keyCode === KEY_YELLOW) { e.preventDefault(); exitMovie(); }
 });
 // As teclas de mídia (▶ ⏸ ⏪ ⏩) o navegador já aplica sozinho no <video>; não tratar aqui.
 
-$('fs-list').addEventListener('click', enterFullscreen);
-$('fs-movie').addEventListener('click', enterFullscreen);
-document.addEventListener('fullscreenchange', updateFullscreenButtons);
-document.addEventListener('webkitfullscreenchange', updateFullscreenButtons);
+document.addEventListener('fullscreenchange', updateFullscreenHint);
+document.addEventListener('webkitfullscreenchange', updateFullscreenHint);
 $('btn-subs').addEventListener('click', openSubMenu);
 $('btn-exit').addEventListener('click', exitMovie);
 $('sub-close').addEventListener('click', closeSubMenu);
@@ -384,6 +396,6 @@ $('refresh').addEventListener('click', async () => {
 
 video.setAttribute('controlsList', 'nofullscreen'); // a tela cheia é a da página, para a legenda aparecer
 
-updateFullscreenButtons();
+updateFullscreenHint();
 loadMovies();
 connect();
