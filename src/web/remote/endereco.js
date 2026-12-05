@@ -22,7 +22,7 @@
       o.textContent = 'Outros endereços do notebook: ' + others.map(ip => ip + ':' + location.port + '/tv').join(' · ');
     }
     const p = $('phone');
-    if (p) p.textContent = info.phone;
+    if (p) p.textContent = info.phone.replace(/^http:\/\//, '').replace(/\/$/, ''); // o celular aceita sem o http://
   }
 
   window.fillAddress = fillAddress;
