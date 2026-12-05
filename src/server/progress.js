@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-/** @typedef {{ position: number, duration: number, subtitleId: string|null, offset: number, updatedAt: number }} Progress */
+/** `offsets`: atraso de cada legenda (id → segundos). @typedef {{ position: number, duration: number, subtitleId: string|null, offset: number, offsets?: Record<string, number>, updatedAt: number }} Progress */
 
 const WATCHED_RATIO = 0.95;
 const MIN_POSITION = 10;
@@ -31,13 +31,22 @@ export class ProgressStore {
     return Object.hasOwn(this.data, movieId) ? this.data[movieId] : null;
   }
 
-  update(movieId, { position, duration, subtitleId, offset }) {
+  update(movieId, { position, duration, subtitleId, offset, offsets }) {
     const prev = this.get(movieId) || { position: 0, duration: 0, subtitleId: null, offset: 0, updatedAt: 0 };
     const next = { ...prev, subtitleId: subtitleId ?? null, offset: Number(offset) || 0, updatedAt: Date.now() };
+    if (offsets) next.offsets = { ...offsets };
     if (duration > 0) next.duration = duration;
     if (duration > 0 && position / duration >= WATCHED_RATIO) next.position = 0;
     else if (position >= MIN_POSITION) next.position = position;
     this.data[movieId] = next;
+  }
+
+  /** Atraso de cada legenda do filme. Progresso antigo (um atraso só) vale para a legenda dele. */
+  offsetsOf(movieId) {
+    const p = this.get(movieId);
+    if (!p) return {};
+    if (p.offsets && typeof p.offsets === 'object') return { ...p.offsets };
+    return p.subtitleId && p.offset ? { [p.subtitleId]: p.offset } : {};
   }
 
   all() {

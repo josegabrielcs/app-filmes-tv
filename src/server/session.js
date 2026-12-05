@@ -1,11 +1,34 @@
 /**
  * `sync`: sincronização pela fala em andamento na TV ({ text } da fala esperada), ou null.
- * @typedef {{ movieId: string|null, title: string|null, position: number, duration: number, paused: boolean, subtitleId: string|null, offset: number, tvConnected: boolean, sync: { text: string }|null }} SessionState
+ * `offsets`: o atraso de cada legenda do filme (id → segundos); `offset` é o da legenda em uso.
+ * @typedef {{ movieId: string|null, title: string|null, position: number, duration: number, paused: boolean, subtitleId: string|null, offset: number, offsets: Record<string, number>, tvConnected: boolean, sync: { text: string }|null }} SessionState
  */
 
 /** @returns {SessionState} */
 export function initialState() {
-  return { movieId: null, title: null, position: 0, duration: 0, paused: true, subtitleId: null, offset: 0, tvConnected: false, sync: null };
+  return { movieId: null, title: null, position: 0, duration: 0, paused: true, subtitleId: null, offset: 0, offsets: {}, tvConnected: false, sync: null };
+}
+
+const MAX_OFFSETS = 50;
+
+/** Só pares id → número, e no máximo MAX_OFFSETS. */
+export function cleanOffsets(v) {
+  const out = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  for (const k of Object.keys(v).slice(0, MAX_OFFSETS)) {
+    if (k.length <= 500 && isNum(v[k]) && v[k] !== 0) out[k] = roundOffset(v[k]);
+  }
+  return out;
+}
+
+/** O atraso `offset` vale para a legenda em uso e fica gravado para ela. */
+function withOffset(state, offset) {
+  const offsets = { ...state.offsets };
+  if (state.subtitleId) {
+    if (offset) offsets[state.subtitleId] = offset;
+    else delete offsets[state.subtitleId];
+  }
+  return { ...state, offset: state.subtitleId ? offset : 0, offsets };
 }
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
@@ -33,11 +56,9 @@ export function applyCommand(state, cmd) {
     const subtitleId = typeof cmd.subtitleId === 'string' ? cmd.subtitleId : null;
     const offset = isNum(cmd.offset) ? roundOffset(cmd.offset) : 0;
     const startAt = isNum(cmd.startAt) ? Math.max(0, cmd.startAt) : 0;
-    return {
-      state: { ...state, movieId: cmd.movieId, title: typeof cmd.title === 'string' ? cmd.title : null,
-        position: startAt, duration: 0, paused: false, subtitleId, offset, sync: null },
-      toTv: { type: 'load', movieId: cmd.movieId, subtitleId, offset, startAt },
-    };
+    const next = withOffset({ ...state, movieId: cmd.movieId, title: typeof cmd.title === 'string' ? cmd.title : null,
+      position: startAt, duration: 0, paused: false, subtitleId, offsets: cleanOffsets(cmd.offsets), sync: null }, offset);
+    return { state: next, toTv: { type: 'load', movieId: cmd.movieId, subtitleId, offset: next.offset, startAt } };
   }
 
   if (!state.movieId) return none;
@@ -53,18 +74,21 @@ export function applyCommand(state, cmd) {
       return isNum(cmd.delta) ? seek(state, state.position + cmd.delta) : none;
     case 'setSubtitle': {
       if (cmd.subtitleId !== null && typeof cmd.subtitleId !== 'string') return none;
-      return { state: { ...state, subtitleId: cmd.subtitleId }, toTv: { type: 'subtitle', subtitleId: cmd.subtitleId } };
+      // Cada legenda volta com o atraso gravado para ela (ou nenhum).
+      const id = cmd.subtitleId;
+      const offset = id && Object.hasOwn(state.offsets, id) ? state.offsets[id] : 0;
+      return { state: { ...state, subtitleId: id, offset }, toTv: { type: 'subtitle', subtitleId: id, offset } };
     }
     // Toque de ajuste (TV ou celular): soma aqui, para dois toques seguidos não se perderem.
     case 'nudgeOffset': {
       if (!isNum(cmd.delta)) return none;
-      const offset = roundOffset(state.offset + cmd.delta);
-      return { state: { ...state, offset }, toTv: { type: 'offset', offset } };
+      const next = withOffset(state, roundOffset(state.offset + cmd.delta));
+      return { state: next, toTv: { type: 'offset', offset: next.offset } };
     }
     case 'setOffset': {
       if (!isNum(cmd.offset)) return none;
-      const offset = roundOffset(cmd.offset);
-      return { state: { ...state, offset }, toTv: { type: 'offset', offset } };
+      const next = withOffset(state, roundOffset(cmd.offset));
+      return { state: next, toTv: { type: 'offset', offset: next.offset } };
     }
     // Sincronização pela fala pedida pelo celular: quem calcula é a TV, que sabe o tempo exato do vídeo.
     case 'syncStart':

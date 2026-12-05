@@ -195,7 +195,7 @@ test('status da TV atualiza o progresso', async () => {
   const t = await setup();
   try {
     const tv = await t.connect('tv');
-    tv.send(JSON.stringify({ type: 'command', command: { type: 'play', movieId: t.id, startAt: 0 } }));
+    tv.send(JSON.stringify({ type: 'command', command: { type: 'play', movieId: t.id, subtitleId: 'file:Acao 2002.srt', startAt: 0 } }));
     await waitFor(tv, m => m.type === 'command' && m.command.type === 'load');
     tv.send(JSON.stringify({ type: 'status', movieId: t.id, position: 600, duration: 6000, paused: false }));
     await waitFor(tv, m => m.type === 'state' && m.state.position === 600);
@@ -207,6 +207,21 @@ test('status da TV atualiza o progresso', async () => {
     await waitFor(tv, m => m.type === 'command' && m.command.type === 'offset');
     assert.equal(t.progress.get(t.id).offset, 1);
     assert.equal(t.progress.get(t.id).position, 600);
+    assert.deepEqual(t.progress.get(t.id).offsets, { 'file:Acao 2002.srt': 1 });
+  } finally { await t.close(); }
+});
+
+test('play usa o atraso gravado da legenda escolhida, não o que a página mandou', async () => {
+  const t = await setup();
+  try {
+    t.progress.update(t.id, { position: 0, duration: 0, subtitleId: 'file:Acao 2002.srt', offset: -4, offsets: { 'file:Acao 2002.srt': -4 } });
+    const tv = await t.connect('tv');
+    tv.send(JSON.stringify({ type: 'command', command: { type: 'play', movieId: t.id, subtitleId: 'file:Acao 2002.srt', offset: 9, startAt: 0 } }));
+    assert.equal((await waitFor(tv, m => m.type === 'command' && m.command.type === 'load')).command.offset, -4);
+    tv.send(JSON.stringify({ type: 'command', command: { type: 'stop', movieId: t.id } }));
+    await waitFor(tv, m => m.type === 'command' && m.command.type === 'stop');
+    tv.send(JSON.stringify({ type: 'command', command: { type: 'play', movieId: t.id, subtitleId: null, offset: 9, startAt: 0 } }));
+    assert.equal((await waitFor(tv, m => m.type === 'command' && m.command.type === 'load' && m.command.subtitleId === null)).command.offset, 0);
   } finally { await t.close(); }
 });
 

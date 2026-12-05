@@ -303,12 +303,13 @@ function handleCommand(cmd) {
     case 'seek': if (current) video.currentTime = cmd.to; return;
     case 'subtitle':
       if (!current) return;
+      if (typeof cmd.offset === 'number') current.offset = cmd.offset; // cada legenda tem o seu atraso
       setSubtitle(cmd.subtitleId);
       if (!$('sub-menu').hidden) {
         // Trocada pelo celular com o quadro aberto: refaz a lista (as ferramentas dependem de ter
         // legenda) com o destaque nela.
         fillSubMenu();
-      } else toast(cmd.subtitleId ? 'Legenda: ' + subtitleLabel(cmd.subtitleId) : 'Sem legenda');
+      } else toast(cmd.subtitleId ? 'Legenda: ' + subtitleLabel(cmd.subtitleId) + (current.offset ? ' · atraso ' + formatOffset(current.offset) : '') : 'Sem legenda');
       return;
     case 'offset':
       if (!current) return;
@@ -316,7 +317,7 @@ function handleCommand(cmd) {
         const echo = cmd.offset === current.offset; // eco do que a própria TV acabou de mandar
         current.offset = cmd.offset;
         renderSubtitle();
-        showMenuOffset(); // quadro aberto na primeira tela: o atraso mudou pelo celular
+        if (!$('sub-menu').hidden && subStep === 'home' && !subOpening) fillSubMenu(); // atraso e "Zerar" em dia
         if (tune) renderTune(); // o painel já mostra o valor
         else if (!echo) toast('Atraso da legenda: ' + formatOffset(cmd.offset));
       }
@@ -563,9 +564,11 @@ async function fillSubMenu(at, step) {
       { tool: 'sync', label: 'Acertar o tempo pela fala' },
       { tool: 'fine', label: 'Ajuste fino do tempo' },
     ];
+    // Por último (o menos usado, e para não zerar sem querer); só com atraso.
+    if (current.offset) subChoices.push({ zero: true, label: 'Zerar o atraso (' + formatOffset(current.offset) + ')' });
     subIndex = 0;
     $('sub-now-label').textContent = subtitleLabel(current.subtitleId);
-    showMenuOffset();
+    $('sub-now-offset').textContent = current.offset ? '· atraso ' + formatOffset(current.offset) : '';
   } else {
     subChoices = list;
     subIndex = Math.max(0, subChoices.map(o => o.id).indexOf(current.subtitleId || null));
@@ -593,11 +596,6 @@ async function fillSubMenu(at, step) {
   ul.scrollTop = 0; // depois de aparecer: escondido, o navegador pode ignorar
   showCurrentOption(false);
   if (at) placeMenuUnderCursor(menu, at);
-}
-
-/** O atraso da legenda em uso, na primeira tela do quadro. */
-function showMenuOffset() {
-  $('sub-now-offset').textContent = current && current.offset ? '· atraso ' + formatOffset(current.offset) : '';
 }
 
 /** Destaque (.current) e, na lista, a legenda em uso (.active). */
@@ -635,6 +633,11 @@ function confirmSubtitle() {
   if (choice.change) {
     subFromHome = true;
     fillSubMenu(null, 'list'); // o quadro continua aberto, agora com as legendas
+    return;
+  }
+  if (choice.zero) {
+    command({ type: 'setOffset', offset: 0 });
+    closeSubMenu(true);
     return;
   }
   if (choice.tool) {

@@ -178,6 +178,7 @@ export async function createApp({ folders, progress, webRoot, posters = null, pr
     if (!state.movieId) return;
     progress.update(state.movieId, {
       position: state.position, duration: state.duration, subtitleId: state.subtitleId, offset: state.offset,
+      offsets: state.offsets,
     });
     if (force || Date.now() - lastFlush >= FLUSH_EVERY_MS) {
       lastFlush = Date.now();
@@ -190,7 +191,10 @@ export async function createApp({ folders, progress, webRoot, posters = null, pr
     if (command.type === 'play') {
       const movie = byId.get(command.movieId);
       if (!movie) return; // filme desconhecido
-      command = { ...command, title: movie.title };
+      // O atraso vem do que está gravado para a legenda escolhida (não do que a página mandou).
+      const offsets = progress.offsetsOf(movie.id);
+      const id = typeof command.subtitleId === 'string' ? command.subtitleId : null;
+      command = { ...command, title: movie.title, offsets, offset: id && Object.hasOwn(offsets, id) ? offsets[id] : 0 };
     }
     if (command.type === 'stop') saveProgress(true);
     const result = applyCommand(state, command);
@@ -210,6 +214,7 @@ export async function createApp({ folders, progress, webRoot, posters = null, pr
       state = applyCommand(state, {
         type: 'play', movieId: movie.id, title: movie.title,
         subtitleId: current.subtitleId, offset: current.offset, startAt: current.position,
+        offsets: progress.offsetsOf(movie.id),
       }).state;
     }
     if (state.movieId === current.movieId) state = applyStatus(state, current);

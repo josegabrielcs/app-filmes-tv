@@ -11,7 +11,7 @@ function playing() {
 
 test('estado inicial', () => {
   assert.deepEqual(initialState(), {
-    movieId: null, title: null, position: 0, duration: 0, paused: true, subtitleId: null, offset: 0, tvConnected: false, sync: null,
+    movieId: null, title: null, position: 0, duration: 0, paused: true, subtitleId: null, offset: 0, offsets: {}, tvConnected: false, sync: null,
   });
 });
 
@@ -63,7 +63,7 @@ test('seek antes de a TV informar a duração só limita no começo', () => {
 test('setSubtitle troca a legenda', () => {
   const { state, toTv } = applyCommand(playing(), { type: 'setSubtitle', subtitleId: null });
   assert.equal(state.subtitleId, null);
-  assert.deepEqual(toTv, { type: 'subtitle', subtitleId: null });
+  assert.deepEqual(toTv, { type: 'subtitle', subtitleId: null, offset: 0 });
 });
 
 test('setOffset arredonda para 0.5', () => {
@@ -158,4 +158,34 @@ test('nudgeOffset soma ao atraso atual: toques seguidos não se perdem', () => {
   assert.equal(r.state.offset, -3.7);
   assert.deepEqual(r.toTv, { type: 'offset', offset: -3.7 });
   assert.equal(applyCommand(s, { type: 'nudgeOffset', delta: 'x' }).toTv, null);
+});
+
+test('cada legenda guarda o seu atraso; trocar de legenda traz o dela', () => {
+  let s = playing(); // file:a.srt com +1
+  assert.deepEqual(s.offsets, { 'file:a.srt': 1 });
+  let r = applyCommand(s, { type: 'setSubtitle', subtitleId: 'emb:2' });
+  assert.equal(r.state.offset, 0);
+  assert.deepEqual(r.toTv, { type: 'subtitle', subtitleId: 'emb:2', offset: 0 });
+  s = applyCommand(r.state, { type: 'nudgeOffset', delta: -4 }).state;
+  assert.deepEqual(s.offsets, { 'file:a.srt': 1, 'emb:2': -4 });
+  r = applyCommand(s, { type: 'setSubtitle', subtitleId: 'file:a.srt' });
+  assert.deepEqual(r.toTv, { type: 'subtitle', subtitleId: 'file:a.srt', offset: 1 });
+  r = applyCommand(r.state, { type: 'setSubtitle', subtitleId: null });
+  assert.deepEqual(r.toTv, { type: 'subtitle', subtitleId: null, offset: 0 });
+  r = applyCommand(r.state, { type: 'setSubtitle', subtitleId: 'emb:2' });
+  assert.equal(r.state.offset, -4);
+});
+
+test('zerar apaga o atraso gravado da legenda; sem legenda não há atraso', () => {
+  let s = applyCommand(playing(), { type: 'setOffset', offset: 0 }).state;
+  assert.deepEqual(s.offsets, {});
+  s = applyCommand(s, { type: 'setSubtitle', subtitleId: null }).state;
+  s = applyCommand(s, { type: 'setOffset', offset: 3 }).state;
+  assert.equal(s.offset, 0);
+  assert.deepEqual(s.offsets, {});
+});
+
+test('play recebe os atrasos gravados, só os válidos', () => {
+  const { state } = applyCommand(initialState(), { ...PLAY, offsets: { 'emb:2': -4, ruim: 'x', zero: 0 } });
+  assert.deepEqual(state.offsets, { 'emb:2': -4, 'file:a.srt': 1 });
 });

@@ -62,3 +62,13 @@ test('flush sem mudanças e gravações seguidas não quebram', async () => {
   await Promise.all([store.flush(), store.flush(), store.flush()]);
   assert.equal((await ProgressStore.open(file)).get('a').position, 100);
 });
+
+test('atraso por legenda: grava e lê; progresso antigo vale para a legenda dele', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'prog-off-'));
+  const store = await ProgressStore.open(path.join(dir, 'p.json'));
+  store.data.velho = { position: 0, duration: 0, subtitleId: 'file:a.srt', offset: -2, updatedAt: 0 };
+  assert.deepEqual(store.offsetsOf('velho'), { 'file:a.srt': -2 });
+  store.update('novo', { position: 0, duration: 0, subtitleId: 'emb:2', offset: -4, offsets: { 'emb:2': -4, 'file:b.srt': 7 } });
+  assert.deepEqual(store.offsetsOf('novo'), { 'emb:2': -4, 'file:b.srt': 7 });
+  assert.deepEqual(store.offsetsOf('nada'), {});
+});
