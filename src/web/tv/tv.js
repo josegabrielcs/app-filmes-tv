@@ -103,7 +103,7 @@ function button(text, className, onClick) {
 function renderMovies() {
   $('list-empty').hidden = movies.length > 0;
   $('movies').innerHTML = movies.map(cardHtml).join('');
-  if (sel === -2) sel = Math.max(0, movies.map(m => m.id).indexOf(lastMovieId));
+  resolveSel();
   if (sel >= movies.length) sel = movies.length - 1;
   if (sel >= 0) select(sel);
 }
@@ -140,6 +140,7 @@ document.addEventListener('mousemove', e => {
   if (at === lastMouse) return;
   lastMouse = at;
   if (Date.now() - lastKeyAt < 1000) return; // rolagem suave da última tecla ainda acontecendo
+  if ($('list-screen').hidden) return; // na tela do filme, o destaque da lista fica guardado
   if (document.body.classList.contains('keys')) clearSelection();
 });
 
@@ -150,6 +151,12 @@ function positionOf(movie) {
 // ---------- Popup do filme ----------
 
 let dlgMovie = null;
+
+/** Posição do cursor num clique; null se o clique veio de tecla (sem coordenadas): aí abre no centro. */
+function cursorAt(e) {
+  if (e.detail === 0 || (!e.clientX && !e.clientY)) return null;
+  return { x: e.clientX, y: e.clientY };
+}
 
 /** at: posição do cursor no clique ({x, y}); o botão principal abre embaixo dele. Sem at: centro. */
 function openMovie(movie, at) {
@@ -206,7 +213,7 @@ $('movies').addEventListener('click', e => {
   const card = e.target.closest('.card');
   if (!card) return;
   clearSelection();
-  openMovie(movies[Number(card.dataset.i)], { x: e.clientX, y: e.clientY });
+  openMovie(movies[Number(card.dataset.i)], cursorAt(e));
 });
 
 $('dlg').addEventListener('click', e => {
@@ -292,6 +299,10 @@ function handleCommand(cmd) {
     case 'subtitle':
       if (!current) return;
       setSubtitle(cmd.subtitleId);
+      if (!$('sub-menu').hidden) {
+        subIndex = subChoices.map(o => o.id).indexOf(cmd.subtitleId || null);
+        markSubtitle();
+      }
       if ($('sub-menu').hidden) toast(cmd.subtitleId ? 'Legenda: ' + subtitleLabel(cmd.subtitleId) : 'Sem legenda');
       return;
     case 'offset':
@@ -356,7 +367,8 @@ function stopMovie() {
   video.removeAttribute('src');
   video.load();
   subtitleEl.textContent = '';
-  $('paused-bar').hidden = true;
+  peekUntil = 0;
+  updatePausedBar(); // sem filme: esconde a faixa e devolve a legenda
   showList();
 }
 
@@ -462,9 +474,15 @@ function subtitleLabel(id) {
 let subChoices = [];
 let subIndex = 0;
 let subCloseTimer = 0;
+let subOpening = false;
 
 async function openSubMenu(at) {
-  if (!current) return;
+  if (!current || subOpening) return;
+  subOpening = true;
+  try { await fillSubMenu(at); } finally { subOpening = false; }
+}
+
+async function fillSubMenu(at) {
   const movieId = current.movieId;
   if (!subtitleOptions) {
     try {
@@ -475,7 +493,7 @@ async function openSubMenu(at) {
   }
   if (!current || current.movieId !== movieId) return;
   subChoices = [{ id: null, label: 'Sem legenda' }].concat(subtitleOptions);
-  subIndex = Math.max(0, subChoices.map(o => o.id).indexOf(current.subtitleId || null));
+  subIndex = subChoices.map(o => o.id).indexOf(current.subtitleId || null); // -1: legenda fora da lista
   const ul = $('sub-options');
   ul.textContent = '';
   subChoices.forEach((o, i) => {
@@ -504,12 +522,13 @@ function chooseSubtitle(i) {
   command({ type: 'setSubtitle', subtitleId: subChoices[i].id });
 }
 
-/** Vermelho: abre o quadro; com ele aberto, passa para a próxima legenda. */
-function subtitleKey() {
-  if ($('sub-menu').hidden) openSubMenu();
+/** Vermelho: abre o quadro; com ele aberto, passa para a próxima legenda. Fecha 3 s depois do último toque. */
+async function subtitleKey() {
+  if (subOpening) return;
+  if ($('sub-menu').hidden) await openSubMenu();
   else if (subChoices.length) chooseSubtitle((subIndex + 1) % subChoices.length);
   clearTimeout(subCloseTimer);
-  subCloseTimer = setTimeout(closeSubMenu, 3000);
+  if (!$('sub-menu').hidden) subCloseTimer = setTimeout(closeSubMenu, 3000);
 }
 
 /** Desloca o quadro para a legenda atual ficar sob o cursor, sem sair da tela. */
@@ -527,6 +546,7 @@ function placeMenuUnderCursor(menu, at) {
 function closeSubMenu() {
   clearTimeout(subCloseTimer);
   $('sub-menu').hidden = true;
+  if (current && !video.paused) armIdle();
 }
 
 /** Info no filme: mostra a faixa de baixo (nome e tempo) por 5 s. */
@@ -553,6 +573,7 @@ const onList = () => !current && !$('list-screen').hidden;
 
 document.addEventListener('keydown', e => {
   const k = e.keyCode;
+  if (e.repeat) { e.preventDefault(); return; } // tecla segurada não abre e já começa o filme
   if (k === KEY_BLUE) { e.preventDefault(); toggleFullscreen(); return; }
   if (popupOpen()) {
     if (k === KEY_YELLOW || k === KEY_STOP || e.key === 'Escape') { e.preventDefault(); closeMovie(); }
@@ -575,7 +596,13 @@ document.addEventListener('keydown', e => {
 });
 
 /** Verde ou ▶ na lista: abre o filme destacado (sem destaque, destaca o primeiro). */
+/** Destaque pendente da volta de um filme (sel = -2): resolve agora. */
+function resolveSel() {
+  if (sel === -2) sel = Math.max(0, movies.map(m => m.id).indexOf(lastMovieId));
+}
+
 function openSelected() {
+  resolveSel();
   if (sel < 0) select(0);
   else if (movies[sel]) openMovie(movies[sel]);
 }
@@ -594,6 +621,7 @@ document.addEventListener('keyup', e => {
     return;
   }
   if (!onList()) return;
+  resolveSel();
   if (k === KEY_FORWARD) select(sel < 0 ? 0 : sel + 1);
   else if (k === KEY_REWIND) select(sel < 0 ? 0 : sel - 1);
   else if (k === KEY_PLAY) openSelected();
@@ -602,7 +630,13 @@ document.addEventListener('keyup', e => {
 // Seta do navegador: some 3 s depois do cursor parar, com o filme rodando (sem os controles
 // nativos do vídeo, que faziam isso antes). Volta ao mexer o cursor ou ao pausar.
 let idleTimer = 0;
-function armIdle() {
+let idleMouse = '';
+function armIdle(e) {
+  if (e && e.type === 'mousemove') {
+    const at = e.clientX + ',' + e.clientY;
+    if (at === idleMouse) return; // mousemove do navegador com o cursor parado
+    idleMouse = at;
+  }
   document.body.classList.remove('idle');
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
@@ -615,7 +649,7 @@ video.addEventListener('pause', () => { clearTimeout(idleTimer); document.body.c
 
 document.addEventListener('fullscreenchange', updateFullscreenHint);
 document.addEventListener('webkitfullscreenchange', updateFullscreenHint);
-$('btn-subs').addEventListener('click', e => openSubMenu({ x: e.clientX, y: e.clientY }));
+$('btn-subs').addEventListener('click', e => openSubMenu(cursorAt(e)));
 $('btn-play').addEventListener('click', () => playVideo());
 $('btn-fs').addEventListener('click', toggleFullscreen);
 // Sem os controles nativos: clicar no vídeo toca/pausa, e clicar na barra pula para aquele ponto.
@@ -640,7 +674,6 @@ async function refreshList() {
 }
 $('refresh').addEventListener('click', refreshList);
 
-video.setAttribute('controlsList', 'nofullscreen'); // a tela cheia é a da página, para a legenda aparecer
 
 updateFullscreenHint();
 loadMovies();
