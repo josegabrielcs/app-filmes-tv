@@ -75,12 +75,26 @@
       <select id="now-sub"></select>
     </label>
     <div class="offset">
-      <span>Atraso da legenda</span>
-      <div class="offset-row">
-        <button id="off-minus" aria-label="Adiantar a legenda meio segundo">−0,5 s</button>
-        <span id="off-value">0 s</span>
-        <button id="off-plus" aria-label="Atrasar a legenda meio segundo">+0,5 s</button>
+      <div class="offset-head"><span>Tempo da legenda</span><strong id="off-value">0 s</strong></div>
+      <!-- Sincronizar pela fala: a TV escolhe a fala; aqui aparece o texto e o "Ouvi agora". -->
+      <button id="sync-start" class="wide sync-start">Sincronizar pela fala</button>
+      <p id="sync-note" class="sync-help" hidden>A TV não começou a sincronizar. Veja o aviso na TV.</p>
+      <div id="sync-box" class="sync-box" hidden>
+        <p class="sync-help">Toque em <b>Ouvi agora</b> quando o ator disser:</p>
+        <p id="sync-text" class="sync-text"></p>
+        <button id="sync-heard" class="wide sync-heard">Ouvi agora</button>
+        <div class="sync-row">
+          <button id="sync-next">Outra fala</button>
+          <button id="sync-cancel">Cancelar</button>
+        </div>
+        <p class="sync-help">A fala já passou? Volte 10 s e espere ela de novo.</p>
       </div>
+      <span class="offset-sub">Ajuste fino (− mais cedo, + mais tarde)</span>
+      <div class="offset-grid">
+        <button data-off="-5">−5</button><button data-off="-1">−1</button><button data-off="-0.5">−0,5</button><button data-off="-0.1">−0,1</button>
+        <button data-off="0.1">+0,1</button><button data-off="0.5">+0,5</button><button data-off="1">+1</button><button data-off="5">+5</button>
+      </div>
+      <button id="off-zero" class="wide off-zero">Zerar</button>
     </div>
     <button id="now-sheet-close" class="wide close">Fechar</button>
   </div>

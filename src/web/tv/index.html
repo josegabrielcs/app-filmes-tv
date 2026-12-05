@@ -11,6 +11,7 @@
 <div id="conn" class="conn" hidden>Sem conexão com o notebook… tentando de novo</div>
 
 <section id="list-screen" class="theme">
+  <div class="list-top"><!-- fixo no alto: o título e as teclas ficam à vista ao rolar a grade -->
   <header class="theme-head">
     <h1>Filmes</h1>
     <div class="theme-actions">
@@ -22,6 +23,7 @@
     <span><b><svg class="ico wide" viewBox="0 0 18 10" aria-hidden="true"><path d="M9 1L1 5l8 4zM17 1L9 5l8 4z"/></svg> <svg class="ico wide" viewBox="0 0 18 10" aria-hidden="true"><path d="M1 1l8 4-8 4zM9 1l8 4-8 4z"/></svg></b>escolher o filme</span>
     <span><span class="key green"></span>abrir</span>
     <span><b>Info</b>último filme visto</span>
+  </div>
   </div>
   <p id="list-empty" class="empty" hidden>Nenhum filme encontrado. Confira se o pendrive está conectado e aperte o vermelho para atualizar a lista.</p>
   <ul id="movies" class="grid"></ul>
@@ -48,10 +50,17 @@
     </div>
   </div>
   <div id="sub-menu" class="sub-menu" hidden>
-    <h2>Legenda</h2>
-    <p class="sub-hint"><span><span class="key red"></span>próxima</span><span><span class="key green"></span>escolher e continuar</span></p>
+    <h2 id="sub-title">Legenda</h2>
+    <p class="sub-hint"><span><span class="key red"></span>próxima</span><span><span class="key green"></span><span id="sub-hint-green">escolher e continuar</span></span></p>
+    <div id="sub-now" class="sub-now" hidden><p class="sub-now-head">Em uso</p><p><span id="sub-now-label"></span> <span id="sub-now-offset" class="sub-now-offset"></span></p></div>
     <ul id="sub-options"></ul>
-    <button id="sub-close" class="pkey"><span class="key yellow"></span>Cancelar</button>
+    <button id="sub-close" class="pkey"><span class="key yellow"></span><span id="sub-close-label">Cancelar</span></button>
+  </div>
+  <!-- Acertar o tempo da legenda: pela fala (principal) ou ajuste fino. O filme continua tocando. -->
+  <div id="tune" class="tune" hidden>
+    <p id="tune-title" class="tune-title"></p>
+    <p id="tune-text" class="tune-text"></p>
+    <div id="tune-keys" class="tune-keys"></div>
   </div>
   <div id="toast" class="toast" hidden></div>
 </section>

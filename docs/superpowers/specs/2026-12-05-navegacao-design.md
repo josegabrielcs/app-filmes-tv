@@ -18,9 +18,18 @@ Aprovado pelo usuário em 2026-12-05 e ajustado depois do primeiro teste na TV. 
 | Filme | Info | mostra por alguns segundos o nome, o tempo e quanto falta |
 | Filme | Verde | toca / pausa |
 | Filme | Vermelho | pausa e abre o quadro de legendas |
-| Quadro de legendas | Vermelho | passa o destaque para a próxima legenda (ainda sem aplicar) |
-| Quadro de legendas | Verde (ou clique numa legenda) | aplica a legenda destacada e o filme continua |
-| Quadro de legendas | Amarelo ou ⏹ | cancela: fecha sem trocar e o filme continua |
+| Quadro de legendas (1ª tela, com legenda escolhida) | — | mostra a legenda em uso e o atraso; itens "Trocar a legenda", "Acertar o tempo pela fala", "Ajuste fino do tempo" |
+| Quadro de legendas (1ª tela) | Vermelho / Verde (ou OK com a seta) | passa o destaque / escolhe: "Trocar" abre a lista; os ajustes fecham o quadro e o filme continua |
+| Quadro de legendas (1ª tela) | Amarelo ou ⏹ | cancela: fecha e o filme continua |
+| Quadro de legendas (lista; direto, se não há legenda escolhida) | Vermelho | passa o destaque para a próxima legenda (ainda sem aplicar); a lista rola sozinha, título e teclas fixos |
+| Quadro de legendas (lista) | Verde (ou OK com a seta) | aplica a legenda destacada e o filme continua |
+| Quadro de legendas (lista) | Amarelo ou ⏹ | "Voltar" à 1ª tela, se veio dela; senão cancela |
+| Acertar pela fala | Verde | "ouvi agora": a legenda passa a bater com aquela fala (desconta 0,3 s de reação) |
+| Acertar pela fala | Vermelho | outra fala (a seguinte boa para sincronizar) |
+| Acertar pela fala | Amarelo ou ⏹ | cancela |
+| Ajuste fino | Vermelho / Verde | legenda mais tarde / mais cedo, no passo escolhido |
+| Ajuste fino | Info | passo: 0,1 → 0,5 → 1 → 5 s |
+| Ajuste fino | Amarelo ou ⏹ | pronto |
 | Filme | Azul | tela cheia (como antes) |
 
 No filme, ⏪ ▶ ⏸ ⏩ continuam com o navegador, que já age sozinho no vídeo.
@@ -35,3 +44,7 @@ No filme, ⏪ ▶ ⏸ ⏩ continuam com o navegador, que já age sozinho no víd
 ## Ajuste de 2026-12-05 (quadro de legendas)
 
 Depois de usar, o usuário achou que passar pelas legendas já aplicando cada uma não dava a sensação de escolher. Agora o quadro pausa o filme, o vermelho só move o destaque e o filme só continua quando uma legenda é escolhida (verde ou clique) ou o quadro é cancelado (amarelo). A legenda em uso aparece marcada como "atual". Se o filme voltar a tocar por fora (celular, ▶), o quadro fecha sem trocar.
+
+## Acertar o tempo da legenda (ramificação `legendas-sincronizar`, 2026-12-05)
+
+Principal: **pela fala**. A TV mostra no topo uma fala que vem depois de 1 s de silêncio e tem pelo menos duas palavras (sem "♪" nem "[risos]"); a pessoa aperta o verde quando ouvir o ator dizê-la, e o atraso sai do instante do toque menos 0,3 s de reação. Se a fala já passou, ⏪ volta o filme. O celular faz o mesmo ("Sincronizar pela fala" → "Ouvi agora"), mas quem calcula é a TV, que sabe o tempo exato do vídeo. Secundário: **ajuste fino** com vermelho/verde e passo no Info. No celular: botões −5, −1, −0,5, −0,1, +0,1, +0,5, +1, +5 e Zerar. Precisão de 0,1 s (limite de ±10 min).

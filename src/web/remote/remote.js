@@ -54,6 +54,7 @@ function onState(next) {
     $('now-title').textContent = state.title || '';
     offset = state.offset;
     $('off-value').textContent = $('off-label').textContent = formatOffset(offset);
+    renderSync();
     if (movieChanged) { renderHero(); fillNowSubtitles(); }
     else { $('now-sub').value = state.subtitleId || ''; updateSubLabel(); }
   } else {
@@ -147,13 +148,48 @@ $('toggle').addEventListener('click', () => command({ type: 'toggle' }));
 $('back10').addEventListener('click', () => command({ type: 'seekBy', delta: -10 }));
 $('fwd10').addEventListener('click', () => command({ type: 'seekBy', delta: 10 }));
 $('stop').addEventListener('click', () => command({ type: 'stop', movieId: state && state.movieId }));
-function changeOffset(delta) {
-  offset = Math.round((offset + delta) * 2) / 2;
+function setOffset(value) {
+  offset = Math.round(value * 10) / 10 || 0; // décimos; || 0 evita "-0"
   $('off-value').textContent = $('off-label').textContent = formatOffset(offset);
   command({ type: 'setOffset', offset });
 }
-$('off-minus').addEventListener('click', () => changeOffset(-0.5));
-$('off-plus').addEventListener('click', () => changeOffset(0.5));
+// Os botões mandam o quanto somar (o servidor soma): toques rápidos não se perdem quando o
+// estado de um toque chega no meio do seguinte. O número na tela já mostra a soma.
+for (const b of document.querySelectorAll('[data-off]')) {
+  b.addEventListener('click', () => {
+    const delta = Number(b.dataset.off);
+    offset = Math.max(-600, Math.min(600, Math.round((offset + delta) * 10) / 10)) || 0;
+    $('off-value').textContent = $('off-label').textContent = formatOffset(offset);
+    command({ type: 'nudgeOffset', delta });
+  });
+}
+$('off-zero').addEventListener('click', () => setOffset(0));
+
+// Sincronizar pela fala: quem escolhe a fala e calcula o atraso é a TV (ela sabe o tempo exato do
+// vídeo); o celular mostra a fala que a TV mandou e avisa quando a pessoa ouviu.
+let syncAskedAt = 0;
+function renderSync() {
+  const sync = state && state.sync;
+  if (sync) {
+    syncAskedAt = 0;
+    $('sync-note').hidden = true;
+  }
+  $('sync-box').hidden = !sync;
+  $('sync-start').hidden = !!sync || !state || !state.subtitleId;
+  if (sync) $('sync-text').textContent = '«' + sync.text + '»';
+}
+$('sync-start').addEventListener('click', () => {
+  $('sync-note').hidden = true;
+  command({ type: 'syncStart' });
+  // A TV pode recusar (legenda carregando, fim das falas): o aviso aparece lá.
+  syncAskedAt = Date.now();
+  setTimeout(() => {
+    if (syncAskedAt && Date.now() - syncAskedAt >= 1400 && !(state && state.sync)) $('sync-note').hidden = false;
+  }, 1500);
+});
+$('sync-heard').addEventListener('click', () => command({ type: 'syncHeard' }));
+$('sync-next').addEventListener('click', () => command({ type: 'syncNext' }));
+$('sync-cancel').addEventListener('click', () => command({ type: 'syncCancel' }));
 $('now-sub').addEventListener('change', e => {
   updateSubLabel();
   command({ type: 'setSubtitle', subtitleId: e.target.value || null });

@@ -40,6 +40,7 @@ Fatos que limitam as opções:
 | Legendas em imagem (PGS) | alto | Exige converter a imagem em texto ou desenhar por cima do vídeo. |
 | Ler antes as legendas embutidas (MKV) | baixo | **Feito em 2026-12-05.** Ao achar um MKV novo, ler as legendas em segundo plano (um filme por vez, sem filme tocando): na hora de assistir, aparecem na hora. Conversa de 2026-12-05. |
 | Legendas embutidas "como o VLC" | alto | **Resolvido de outro jeito em 2026-12-05:** o índice do MKV aponta cada fala, e o servidor lê só elas (segundos). |
+| Pulos de 10 s sem travar | médio | Em 2026-12-05 o usuário sentiu travadas (como um pause) ao pular com ⏪⏩ do controle no La bola negra: x265 com imagem completa só a cada 10 s, a TV decodifica até 10 s a cada pulo. Ideia: o servidor manda as posições das imagens completas (Cues do MKV) e o pulo cai numa delas. Esperando o usuário ver se continua acontecendo. Dúvida: as teclas ⏪⏩ no filme são do navegador. |
 | (ideia original) Legendas "como o VLC" | alto | Tirar as falas dos mesmos pedaços do MKV que o notebook já manda para a TV, sem ler o arquivo de novo. Exige ler o formato MKV no servidor. |
 
 ## Notas de rede (dúvidas já respondidas)

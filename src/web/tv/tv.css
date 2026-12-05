@@ -17,7 +17,11 @@ body {
 .muted { color: #999; }
 
 /* ---------- Lista ---------- */
-#list-screen { height: 100%; overflow-y: auto; padding: 3.5vh 5vw 5vh; }
+#list-screen { height: 100%; overflow-y: auto; padding: 0 5vw 5vh; scroll-padding-top: 20vh; scroll-padding-bottom: 3vh; }
+/* Título e teclas fixos no alto; a grade rola por baixo (scroll-padding: o filme destacado não some embaixo deles) */
+.list-top { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: 0 -5vw 2vh; padding: 3.5vh 5vw 1vh; }
+/* O espaço até a grade fica fora do topo fixo: a borda azul da primeira linha (1,2vh acima da capa) não é coberta */
+.list-top .theme-keys { margin-bottom: 0; }
 
 /* ---------- Filme ---------- */
 #movie-screen { position: fixed; inset: 0; background: #000; }
@@ -63,10 +67,12 @@ body {
 #movie-screen .pkey:hover, #movie-screen .pkey:focus-visible { border-color: var(--focus); }
 /* Info com o filme tocando: só nome e tempo, sem as teclas */
 .pbar.peek .pbar-state, .pbar.peek .pbar-keys { display: none; }
+.pbar.tuning .pbar-keys { display: none; } /* acertando o tempo: valem as teclas do painel */
 .sub-menu {
   position: absolute;
   top: 8vh; left: 25vw; right: 25vw;
-  max-height: 84vh; overflow-y: auto;
+  max-height: 84vh;
+  display: flex; flex-direction: column; /* título, dicas e Cancelar fixos; só a lista rola */
   background: var(--panel); background: linear-gradient(180deg, var(--panel2), var(--panel));
   box-shadow: inset 0 0 0 .3vh rgba(98, 160, 234, .25);
   border-radius: 2vh;
@@ -75,7 +81,14 @@ body {
 }
 .sub-menu h2 { margin: 0 0 2.4vh; font: 800 6vh/1 var(--display); }
 .sub-hint { display: flex; gap: 3vh; margin: -1vh 0 2.4vh; color: var(--mute); font-size: 2.8vh; }
-.sub-menu ul { list-style: none; margin: 0 0 2.4vh; padding: 0; }
+.sub-menu h2, .sub-hint, .sub-now, .sub-menu > .pkey { flex: none; }
+/* Primeira tela: a legenda em uso e o atraso */
+.sub-now { margin: 0 0 2.4vh; }
+.sub-now p { margin: 0; font: 700 3.6vh/1.2 var(--text); }
+.sub-now .sub-now-head { margin-bottom: .8vh; color: var(--mute); font: 700 2.1vh/1 var(--text); letter-spacing: .12em; text-transform: uppercase; }
+.sub-now-offset { color: var(--mute); font-weight: 500; }
+.sub-menu > .pkey { align-self: flex-start; }
+.sub-menu ul { list-style: none; margin: -1vh -1vh .2vh; padding: 1vh; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .sub-menu li { margin-bottom: 1.2vh; }
 #movie-screen .sub-menu li button {
   width: 100%; text-align: left; font: 600 3.2vh/1.2 var(--text);
@@ -83,9 +96,22 @@ body {
 }
 #movie-screen .sub-menu li button.current { border-color: var(--ink); background: var(--ink); color: var(--bg); }
 /* A legenda em uso, para comparar com a destacada */
+#movie-screen .sub-menu li button[data-tag]::after { content: attr(data-tag); float: right; font-size: 2.4vh; line-height: 3.84vh; opacity: .65; }
 #movie-screen .sub-menu li button.active::after { content: 'atual'; float: right; font-size: 2.4vh; line-height: 3.84vh; opacity: .65; }
 #movie-screen .sub-menu li button:focus { outline: none; }
 #movie-screen .sub-menu li button:hover { outline: .5vh solid var(--focus); outline-offset: .3vh; }
+/* Painel de acertar o tempo: no topo, para não cobrir a legenda (embaixo) */
+.tune {
+  position: absolute; top: 4vh; left: 15vw; right: 15vw;
+  background: rgba(35, 40, 46, .92); color: var(--ink);
+  border-radius: 2vh; padding: 2.4vh 3.2vh; text-align: center;
+  box-shadow: inset 0 0 0 .3vh rgba(98, 160, 234, .25);
+}
+.tune-title { margin: 0 0 1vh; font: 600 2.8vh/1.2 var(--text); color: var(--mute); }
+.tune-text { margin: 0 0 2vh; font: 700 4.4vh/1.25 var(--text); white-space: pre-line; }
+.tune-text.value { font: 800 7vh/1 var(--display); font-variant-numeric: tabular-nums; }
+.tune-keys { display: flex; justify-content: center; flex-wrap: wrap; gap: 1.6vh; }
+.tune-keys .hint { align-self: center; font-size: 2.6vh; color: var(--mute); }
 .toast {
   position: absolute; top: 4vh; right: 4vw;
   background: rgba(35, 40, 46, .92); color: var(--ink);
