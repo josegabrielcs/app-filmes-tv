@@ -67,7 +67,8 @@ body {
 .sub-menu {
   position: absolute;
   top: 8vh; left: 25vw; right: 25vw;
-  max-height: 84vh; overflow-y: auto;
+  max-height: 84vh;
+  display: flex; flex-direction: column; /* título, dicas e Cancelar fixos; só a lista rola */
   background: var(--panel); background: linear-gradient(180deg, var(--panel2), var(--panel));
   box-shadow: inset 0 0 0 .3vh rgba(98, 160, 234, .25);
   border-radius: 2vh;
@@ -76,7 +77,9 @@ body {
 }
 .sub-menu h2 { margin: 0 0 2.4vh; font: 800 6vh/1 var(--display); }
 .sub-hint { display: flex; gap: 3vh; margin: -1vh 0 2.4vh; color: var(--mute); font-size: 2.8vh; }
-.sub-menu ul { list-style: none; margin: 0 0 2.4vh; padding: 0; }
+.sub-menu h2, .sub-hint, .sub-menu > .pkey { flex: none; }
+.sub-menu > .pkey { align-self: flex-start; }
+.sub-menu ul { list-style: none; margin: -1vh -1vh .2vh; padding: 1vh; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .sub-menu li { margin-bottom: 1.2vh; }
 #movie-screen .sub-menu li button {
   width: 100%; text-align: left; font: 600 3.2vh/1.2 var(--text);
