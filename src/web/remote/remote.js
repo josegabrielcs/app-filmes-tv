@@ -1,6 +1,6 @@
 // Controle pelo celular.
 import { formatTime } from '/shared/cues.js';
-import { cardHtml, posterHtml, metaHtml, formatDuration, esc, lastWatchedFirst } from '/shared/grid.js';
+import { cardHtml, posterHtml, metaHtml, formatDuration, esc } from '/shared/grid.js';
 
 const $ = id => document.getElementById(id);
 
@@ -181,7 +181,7 @@ seek.addEventListener('change', () => {
 async function loadMovies() {
   reloadWhenClosed = false;
   try {
-    movies = lastWatchedFirst(await (await fetch('/api/movies')).json());
+    movies = await (await fetch('/api/movies')).json();
   } catch {
     movies = [];
   }

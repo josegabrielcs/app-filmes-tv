@@ -2,10 +2,10 @@
 // O navegador da TV fica com setas, OK e Voltar (docs/spike-results.md). A grade funciona com o
 // cursor e também com as teclas que chegam à página (docs/superpowers/specs/2026-12-05-navegacao-design.md).
 import { findCue, formatTime } from '/shared/cues.js';
-import { cardHtml, posterHtml, metaHtml, esc, formatDuration, lastWatchedFirst } from '/shared/grid.js';
+import { cardHtml, posterHtml, metaHtml, esc, formatDuration, lastWatchedIndex } from '/shared/grid.js';
 
-const KEY_RED = 403;    // lista: atualiza
-const KEY_GREEN = 404;  // filme: legendas; popup: começar do início
+const KEY_RED = 403;    // lista: atualiza; popup: começar do início; filme: legendas
+const KEY_GREEN = 404;  // lista: abre o filme destacado; popup: assiste ou continua
 const KEY_YELLOW = 405; // sai do filme; fecha o popup
 const KEY_BLUE = 406;   // liga/desliga a tela cheia
 const KEY_STOP = 413;   // igual ao amarelo
@@ -27,7 +27,8 @@ let subtitleOptions = null;
 let cuesToken = 0;
 let toastTimer = 0;
 let reloadWhenClosed = false; // capas chegaram com o popup aberto
-let sel = -1; // capa destacada pelas teclas (-1: nenhuma)
+let sel = -1; // capa destacada pelas teclas (-1: nenhuma; -2: a do último filme, ao voltar dele)
+let lastMovieId = null;
 
 // ---------- Conexão ----------
 
@@ -84,7 +85,7 @@ async function loadMovies() {
   reloadWhenClosed = false;
   try {
     const res = await fetch('/api/movies');
-    movies = lastWatchedFirst(await res.json());
+    movies = await res.json();
   } catch (e) {
     movies = [];
   }
@@ -102,6 +103,7 @@ function button(text, className, onClick) {
 function renderMovies() {
   $('list-empty').hidden = movies.length > 0;
   $('movies').innerHTML = movies.map(cardHtml).join('');
+  if (sel === -2) sel = Math.max(0, movies.map(m => m.id).indexOf(lastMovieId));
   if (sel >= movies.length) sel = movies.length - 1;
   if (sel >= 0) select(sel);
 }
@@ -153,11 +155,11 @@ let dlgMovie = null;
 function openMovie(movie, at) {
   dlgMovie = movie;
   const pos = positionOf(movie);
-  const play = '<svg class="ico" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z"/></svg>';
+  const green = '<span class="key green"></span>';
   const acts = pos
-    ? '<button data-act="cont">' + play + 'Continuar de ' + esc(formatTime(pos)) + '</button>' +
-      '<button class="sec" data-act="start"><span class="key green"></span>Começar do início</button>'
-    : '<button data-act="start">' + play + 'Assistir</button>';
+    ? '<button data-act="cont">' + green + 'Continuar de ' + esc(formatTime(pos)) + '</button>' +
+      '<button class="sec" data-act="start"><span class="key red"></span>Começar do início</button>'
+    : '<button data-act="start">' + green + 'Assistir</button>';
   $('box').innerHTML = posterHtml(movie) + '<div><h2>' + esc(movie.title) + '</h2>' + metaHtml(movie) +
     '<div class="acts">' + acts + '<button class="close" data-act="close"><span class="key yellow"></span>Fechar</button></div></div>';
   const box = $('box');
@@ -231,7 +233,8 @@ async function startMovie(movie, startAt) {
 }
 
 function showList() {
-  if (sel >= 0) sel = 0; // navegando pelas teclas: volta no filme que acabou de ser visto (primeiro da grade)
+  // Navegando pelas teclas: o destaque volta no filme que acabou de ser visto.
+  if (sel >= 0 && lastMovieId) sel = -2;
   $('movie-screen').hidden = true;
   $('list-screen').hidden = false;
   loadMovies();
@@ -313,6 +316,7 @@ function load(cmd) {
     if (current.ready && Math.abs(video.currentTime - cmd.startAt) > 5) video.currentTime = cmd.startAt;
     return;
   }
+  lastMovieId = cmd.movieId;
   current = { movieId: cmd.movieId, subtitleId: null, offset: cmd.offset || 0, cues: [], ready: false, pendingStart: cmd.startAt || 0 };
   subtitleOptions = null;
   closeSubMenu();
@@ -500,36 +504,45 @@ document.addEventListener('keydown', e => {
   if (k === KEY_BLUE) { e.preventDefault(); toggleFullscreen(); return; }
   if (popupOpen()) {
     if (k === KEY_YELLOW || k === KEY_STOP || e.key === 'Escape') { e.preventDefault(); closeMovie(); }
-    else if (k === KEY_GREEN) { e.preventDefault(); popupAction('start'); }
+    else if (k === KEY_GREEN) { e.preventDefault(); popupMain(); }
+    else if (k === KEY_RED) { e.preventDefault(); popupAction('start'); }
     return;
   }
   if (current) {
-    if (k === KEY_GREEN) { e.preventDefault(); toggleSubMenu(); }
+    if (k === KEY_RED) { e.preventDefault(); toggleSubMenu(); }
     else if (k === KEY_YELLOW || k === KEY_STOP) { e.preventDefault(); exitMovie(); }
     else if (k === KEY_INFO) { e.preventDefault(); showTime(); }
     return;
   }
   if (!onList()) return;
   if (k === KEY_RED) { e.preventDefault(); refreshList(); }
-  // Info: o último filme visto fica no começo da grade (lastWatchedFirst).
-  else if (k === KEY_INFO) { e.preventDefault(); select(0); }
+  else if (k === KEY_GREEN) { e.preventDefault(); openSelected(); }
+  else if (k === KEY_INFO) { e.preventDefault(); select(Math.max(0, lastWatchedIndex(movies))); }
 });
+
+/** Verde ou ▶ na lista: abre o filme destacado (sem destaque, destaca o primeiro). */
+function openSelected() {
+  if (sel < 0) select(0);
+  else if (movies[sel]) openMovie(movies[sel]);
+}
+
+/** Verde ou ▶ no popup: o botão principal (Continuar, ou Assistir). */
+function popupMain() {
+  if (dlgMovie) popupAction(positionOf(dlgMovie) ? 'cont' : 'start');
+}
 
 // Teclas de mídia: só na lista e no popup. No filme o navegador já as aplica sozinho no <video>.
 document.addEventListener('keyup', e => {
   if (current) return;
   const k = e.keyCode;
   if (popupOpen()) {
-    if (k === KEY_PLAY) popupAction(positionOf(dlgMovie) ? 'cont' : 'start');
+    if (k === KEY_PLAY) popupMain();
     return;
   }
   if (!onList()) return;
   if (k === KEY_FORWARD) select(sel < 0 ? 0 : sel + 1);
   else if (k === KEY_REWIND) select(sel < 0 ? 0 : sel - 1);
-  else if (k === KEY_PLAY) {
-    if (sel < 0) select(0);
-    else if (movies[sel]) openMovie(movies[sel]);
-  }
+  else if (k === KEY_PLAY) openSelected();
 });
 
 document.addEventListener('fullscreenchange', updateFullscreenHint);
