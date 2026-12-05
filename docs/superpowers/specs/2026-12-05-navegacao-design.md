@@ -17,8 +17,10 @@ Aprovado pelo usuário em 2026-12-05 e ajustado depois do primeiro teste na TV. 
 | Filme | Amarelo ou ⏹ | sai do filme |
 | Filme | Info | mostra por alguns segundos o nome, o tempo e quanto falta |
 | Filme | Verde | toca / pausa |
-| Filme | Vermelho | abre o quadro de legendas; com ele aberto, cada toque passa para a próxima legenda (já aplicada) e o quadro fecha sozinho em 5 s |
-| Quadro de legendas | Amarelo ou ⏹ | fecha o quadro (sem sair do filme) |
+| Filme | Vermelho | pausa e abre o quadro de legendas |
+| Quadro de legendas | Vermelho | passa o destaque para a próxima legenda (ainda sem aplicar) |
+| Quadro de legendas | Verde (ou clique numa legenda) | aplica a legenda destacada e o filme continua |
+| Quadro de legendas | Amarelo ou ⏹ | cancela: fecha sem trocar e o filme continua |
 | Filme | Azul | tela cheia (como antes) |
 
 No filme, ⏪ ▶ ⏸ ⏩ continuam com o navegador, que já age sozinho no vídeo.
@@ -29,3 +31,7 @@ No filme, ⏪ ▶ ⏸ ⏩ continuam com o navegador, que já age sozinho no víd
 - A grade fica em ordem alfabética (a ideia de pôr o último filme visto primeiro foi testada e descartada pelo usuário); o Info leva até ele. Ao sair de um filme pelas teclas, o destaque volta nele.
 - **Um destaque só:** usando as teclas, o destaque do cursor some; mexer o cursor apaga o destaque das teclas.
 - Legenda das teclas: bolinha vermelha em "Atualizar lista", bolinhas verde / vermelha / amarela nos botões do popup, e uma linha discreta com ⏪ ⏩, verde e Info no topo da lista.
+
+## Ajuste de 2026-12-05 (quadro de legendas)
+
+Depois de usar, o usuário achou que passar pelas legendas já aplicando cada uma não dava a sensação de escolher. Agora o quadro pausa o filme, o vermelho só move o destaque e o filme só continua quando uma legenda é escolhida (verde ou clique) ou o quadro é cancelado (amarelo). A legenda em uso aparece marcada como "atual". Se o filme voltar a tocar por fora (celular, ▶), o quadro fecha sem trocar.

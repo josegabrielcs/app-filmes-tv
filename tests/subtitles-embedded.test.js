@@ -4,16 +4,18 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { listEmbeddedSubtitles } from '../src/server/subtitles/embedded.js';
-import { listSubtitles, loadCues } from '../src/server/subtitles/index.js';
+import { listEmbeddedSubtitles, trackLabel } from '../src/server/subtitles/embedded.js';
+import { listSubtitles, loadCues, getCues, setExtractDir } from '../src/server/subtitles/index.js';
 
 let hasFfmpeg = true;
 try { execFileSync('ffmpeg', ['-version']); execFileSync('ffprobe', ['-version']); } catch { hasFfmpeg = false; }
 
-let dir, video;
+let dir, video, cacheDir;
 
 test.before(async () => {
   dir = await fs.mkdtemp(path.join(os.tmpdir(), 'emb-'));
+  cacheDir = await fs.mkdtemp(path.join(os.tmpdir(), 'emb-cache-'));
+  setExtractDir(cacheDir);
   video = path.join(dir, 'Ação [2002].mkv');
   // Legenda .srt na pasta, em windows-1252.
   await fs.writeFile(path.join(dir, 'Acao 2002.srt'),
@@ -33,7 +35,7 @@ test('lista faixa embutida de texto', { skip: !hasFfmpeg && 'ffmpeg ausente' }, 
   assert.equal(opts[0].kind, 'embedded');
   assert.equal(opts[0].language, 'por');
   assert.equal(opts[0].streamIndex, 1);
-  assert.match(opts[0].label, /\(embutida\)$/);
+  assert.equal(opts[0].label, 'Português (embutida)');
 });
 
 test('listSubtitles junta pasta e embutidas, com uma sugerida', { skip: !hasFfmpeg && 'ffmpeg ausente' }, async () => {
@@ -66,6 +68,8 @@ test('id inválido ou com ../ lança SUBTITLE_NOT_FOUND', async () => {
 test('sem ffprobe não quebra', async () => {
   const old = process.env.FFPROBE_PATH;
   process.env.FFPROBE_PATH = path.join(dir, 'nao-existe-ffprobe');
+  const later = new Date(Date.now() + 10000); // outro mtime: não usa o resultado guardado
+  await fs.utimes(video, later, later);
   try {
     assert.deepEqual(await listEmbeddedSubtitles(video), []);
   } finally {
@@ -80,4 +84,42 @@ test('legenda trocada no disco é relida', async () => {
   const later = new Date(Date.now() + 5000);
   await fs.utimes(file, later, later);
   assert.equal((await loadCues(video, 'file:Acao 2002.srt'))[0].text, 'Nova');
+});
+
+test('nome da faixa: língua em português, título só se acrescentar algo', () => {
+  assert.equal(trackLabel('spa', undefined, 2), 'Espanhol');
+  assert.equal(trackLabel('eng', 'English', 2), 'Inglês');
+  assert.equal(trackLabel('eng', 'English [SDH]', 3), 'Inglês · English [SDH]');
+  assert.equal(trackLabel('fre', 'Français', 4), 'Francês');
+  assert.equal(trackLabel('pt', undefined, 4), 'Português');
+  assert.equal(trackLabel('xyz', 'Klingon', 5), 'Klingon');
+  assert.equal(trackLabel(undefined, undefined, 6), 'Faixa 6');
+});
+
+test('faixa que acaba muito antes das outras é de poucas falas e não é sugerida', { skip: !hasFfmpeg && 'ffmpeg ausente' }, async () => {
+  const d = await fs.mkdtemp(path.join(os.tmpdir(), 'emb2-'));
+  const curta = path.join(d, 'curta.srt');
+  const longa = path.join(d, 'longa.srt');
+  await fs.writeFile(curta, '1\n00:00:00,500 --> 00:00:01,000\nSó um trecho\n');
+  await fs.writeFile(longa, '1\n00:00:00,500 --> 00:00:01,000\nUm\n\n2\n00:00:05,000 --> 00:00:05,500\nDois\n');
+  const v = path.join(d, 'Filme.mkv');
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=black:s=64x64:d=6', '-i', curta, '-i', longa,
+    '-map', '0:v', '-map', '1:s', '-map', '2:s', '-c:v', 'libx264', '-c:s', 'srt',
+    '-metadata:s:s:0', 'language=por', '-metadata:s:s:1', 'language=por', v]);
+  await fs.rm(curta);
+  await fs.rm(longa);
+  const opts = await listSubtitles(v);
+  assert.deepEqual(opts.map(o => o.label), ['Português (embutida)', 'Português (poucas falas) (embutida)']);
+  assert.equal(opts[0].suggested, true);
+  assert.equal(opts[1].sparse, true);
+});
+
+test('faixa embutida fica guardada em disco depois de extraída', { skip: !hasFfmpeg && 'ffmpeg ausente' }, async () => {
+  await loadCues(video, 'emb:1');
+  const dirs = await fs.readdir(cacheDir);
+  const saved = await Promise.all(dirs.map(x => fs.readdir(path.join(cacheDir, x))));
+  assert.ok(saved.some(files => files.includes('pronto.json') && files.includes('1.srt')));
+  const r = await getCues(video, 'emb:1');
+  assert.equal(r.done, true);
+  assert.equal(r.cues[0].text, 'Olá');
 });

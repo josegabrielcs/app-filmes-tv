@@ -3,7 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { scanLibrary } from './library.js';
-import { listSubtitles, loadCues } from './subtitles/index.js';
+import { listSubtitles, getCues } from './subtitles/index.js';
 import { initialState, applyCommand, applyStatus, withTvConnected, loadCommandFor } from './session.js';
 
 const VIDEO_MIME = {
@@ -23,9 +23,9 @@ const RESCAN_AFTER_MS = 30_000;
 const FLUSH_EVERY_MS = 10_000;
 const HEARTBEAT_MS = 15_000;
 
-function sendJson(res, status, body) {
+function sendJson(res, status, body, headers) {
   const data = JSON.stringify(body);
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
   res.end(data);
 }
 
@@ -294,9 +294,13 @@ export async function createApp({ folders, progress, webRoot, posters = null }) 
             return notFound(res, 'legenda não encontrada');
           }
           try {
-            return sendJson(res, 200, await loadCues(movie.path, subId));
+            const { cues, done, upTo } = await getCues(movie.path, subId);
+            // Faixa embutida ainda saindo do arquivo: a TV pede de novo daqui a pouco.
+            const partial = done ? {} : { 'X-Subtitle-Partial': '1', 'X-Subtitle-Up-To': String(Math.floor(upTo)) };
+            return sendJson(res, 200, cues, partial);
           } catch (err) {
             if (err.message === 'SUBTITLE_NOT_FOUND') return notFound(res, 'legenda não encontrada');
+            if (err.message === 'EXTRACTION_FAILED') return sendJson(res, 503, { error: 'não consegui tirar a legenda do arquivo' });
             throw err;
           }
         }

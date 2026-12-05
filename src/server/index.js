@@ -6,6 +6,7 @@ import { loadConfig } from './config.js';
 import { ProgressStore } from './progress.js';
 import { createApp } from './app.js';
 import { MetadataStore, PosterService } from './posters.js';
+import { setExtractDir } from './subtitles/index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const configFile = process.argv[2] ?? 'config.json';
@@ -19,6 +20,7 @@ try {
   process.exit(1);
 }
 
+setExtractDir(path.join(config.dataDir, 'legendas'));
 const progress = await ProgressStore.open(config.dataFile);
 const metadata = await MetadataStore.open(path.join(config.dataDir, 'metadata.json'));
 const posters = new PosterService({ store: metadata, postersDir: path.join(config.dataDir, 'posters'), tmdbKey: config.tmdbKey });

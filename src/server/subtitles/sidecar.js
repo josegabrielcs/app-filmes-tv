@@ -9,7 +9,7 @@ export const SUBTITLE_EXTENSIONS = new Set(['.srt', '.vtt', '.ass', '.ssa']);
 export const SUBTITLE_DIR = /^(subs?|subtitles?|legendas?)$/i;
 // Uma legenda completa tem centenas de falas; com menos que isso é forçada (só as falas em
 // outra língua) ou incompleta, e não deve ser sugerida.
-const SPARSE_BELOW = 100;
+export const SPARSE_BELOW = 100;
 const MAX_COUNT_BYTES = 5 * 1024 * 1024;
 const PT_TOKENS = new Set(['pt', 'ptbr', 'br', 'por', 'portugues', 'portuguese']);
 const PT_LANGS = new Set(['por', 'pt', 'pt-br']);

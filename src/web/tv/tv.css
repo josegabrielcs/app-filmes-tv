@@ -37,6 +37,7 @@ body {
     -0.25vh -0.25vh 0 #000, 0.25vh -0.25vh 0 #000, -0.25vh 0.25vh 0 #000, 0.25vh 0.25vh 0 #000,
     0 0 0.6vh #000;
 }
+.subtitle.loading { font-size: 3vh; font-weight: 600; opacity: .7; }
 .pbar {
   position: absolute; left: 0; right: 0; bottom: 0;
   padding: 22vh 5vw 6vh;
@@ -73,7 +74,7 @@ body {
   color: var(--ink);
 }
 .sub-menu h2 { margin: 0 0 2.4vh; font: 800 6vh/1 var(--display); }
-.sub-hint { margin: -1vh 0 2.4vh; color: var(--mute); font-size: 2.8vh; }
+.sub-hint { display: flex; gap: 3vh; margin: -1vh 0 2.4vh; color: var(--mute); font-size: 2.8vh; }
 .sub-menu ul { list-style: none; margin: 0 0 2.4vh; padding: 0; }
 .sub-menu li { margin-bottom: 1.2vh; }
 #movie-screen .sub-menu li button {
@@ -81,6 +82,8 @@ body {
   padding: 1.6vh 2.4vh; border-radius: 1.2vh; border: .4vh solid var(--panel2); background: none;
 }
 #movie-screen .sub-menu li button.current { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+/* A legenda em uso, para comparar com a destacada */
+#movie-screen .sub-menu li button.active::after { content: 'atual'; float: right; font-size: 2.4vh; line-height: 3.84vh; opacity: .65; }
 #movie-screen .sub-menu li button:focus { outline: none; }
 #movie-screen .sub-menu li button:hover { outline: .5vh solid var(--focus); outline-offset: .3vh; }
 .toast {
