@@ -48,7 +48,7 @@ function onState(next) {
   const stopped = state && state.movieId && !next.movieId;
   state = next;
   stateAt = Date.now();
-  $('tv-off').hidden = state.tvConnected;
+  renderTvStatus();
   $('now').hidden = !state.movieId;
   if (state.movieId) {
     $('now-title').textContent = state.title || '';
@@ -224,6 +224,15 @@ async function loadMovies() {
   renderMovies();
 }
 
+/** Faixa da TV na barra de baixo: conectada ou não, e o endereço para abrir na TV. */
+function renderTvStatus() {
+  const on = !!(state && state.tvConnected);
+  $('tv-dot').classList.toggle('off', !on);
+  $('tv-state').textContent = on ? 'TV conectada' : 'TV não conectada';
+  $('tv-addr').textContent = (on ? 'Endereço na TV: ' : 'Na TV, abra: ') + location.host + '/tv';
+}
+renderTvStatus();
+
 const fold = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 function renderMovies() {
@@ -232,7 +241,7 @@ function renderMovies() {
   $('empty').hidden = shown.length > 0;
   $('empty').textContent = movies.length
     ? 'Nenhum filme com esse nome.'
-    : 'Nenhum filme encontrado. Confira se o pendrive está conectado e toque em ↻.';
+    : 'Nenhum filme encontrado. Confira se o pendrive está conectado e toque em atualizar, embaixo.';
   $('movies').innerHTML = shown.map(m => cardHtml(m, movies.indexOf(m))).join('');
   renderHero(); // a capa do filme tocando pode ter chegado agora
 }
