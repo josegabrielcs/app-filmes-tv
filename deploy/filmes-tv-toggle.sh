@@ -12,6 +12,21 @@ if systemctl --user is-active --quiet filmes-tv; then
   exit 0
 fi
 
+# O XFCE só monta pendrives quando são conectados; um pendrive que já estava
+# no notebook durante o boot fica desmontado. Monta aqui os que faltarem.
+mount_usb_drives() {
+  command -v udisksctl >/dev/null || return 0
+  local line NAME FSTYPE MOUNTPOINT PKNAME
+  lsblk -pnPo NAME,FSTYPE,MOUNTPOINT,PKNAME | while read -r line; do
+    NAME='' FSTYPE='' MOUNTPOINT='' PKNAME=''
+    eval "$line"
+    [ -n "$FSTYPE" ] && [ -z "$MOUNTPOINT" ] || continue
+    [ "$(lsblk -dno TRAN "${PKNAME:-$NAME}" 2>/dev/null)" = usb ] || continue
+    udisksctl mount --no-user-interaction -b "$NAME" >/dev/null 2>&1 || true
+  done
+}
+mount_usb_drives
+
 if ! systemctl --user start filmes-tv; then
   notify "Não consegui ligar. Veja: journalctl --user -u filmes-tv"
   exit 1
