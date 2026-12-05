@@ -430,6 +430,12 @@ $('btn-subs').addEventListener('click', openSubMenu);
 $('btn-exit').addEventListener('click', exitMovie);
 $('sub-close').addEventListener('click', closeSubMenu);
 $('fs-btn').addEventListener('click', toggleFullscreen);
+// No navegador da TV o OK do controle conta como tecla, então o botão clicado ficaria com foco
+// "de teclado" e a borda azul presa nele. Depois de cada clique, o foco sai: só o cursor acende a borda.
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) b.blur();
+});
 $('refresh').addEventListener('click', async () => {
   await fetch('/api/rescan', { method: 'POST' }).catch(() => {});
   loadMovies();
