@@ -274,3 +274,41 @@ test('resizeWithFfmpeg reduz para 300 px de largura', async t => {
   await assert.rejects(resizeWithFfmpeg(Buffer.from('não é imagem'), path.join(dir, 'ruim.jpg')));
   assert.deepEqual((await fs.readdir(dir)).sort(), ['abc.jpg', 'grande.jpg'], 'sem sobra de arquivo temporário');
 });
+
+test('sem chave também avisa as telas (a duração chegou)', async () => {
+  const t = await setup({ fetch: fakeFetch(() => { throw new Error('não deveria chamar'); }), extra: { tmdbKey: null } });
+  t.service.enqueue([movie('X')]);
+  await t.service.idle();
+  assert.equal(t.changes(), 1);
+});
+
+test('falha ao refazer uma capa antiga mantém a antiga e espera para tentar de novo', async () => {
+  const f = fakeFetch(() => { throw new Error('sem internet'); });
+  const t = await setup({ fetch: f });
+  const m = movie('X');
+  await fs.mkdir(t.postersDir, { recursive: true });
+  await fs.writeFile(path.join(t.postersDir, '0123456789abcdef.jpg'), 'antiga');
+  t.store.set(metaKey('X', 2026), { status: 'ok', duration: 5940, tmdbId: 10, poster: '0123456789abcdef.jpg', at: 1 });
+  t.service.enqueue([m]);
+  await t.service.idle();
+  assert.equal(t.service.info(m).poster, '0123456789abcdef.jpg');
+  const calls = f.calls.length;
+  t.service.enqueue([m]);
+  await t.service.idle();
+  assert.equal(f.calls.length, calls, 'não tenta de novo logo em seguida');
+  t.advance(11 * 60 * 1000);
+  t.service.enqueue([m]);
+  await t.service.idle();
+  assert.ok(f.calls.length > calls, 'tenta de novo depois de 10 minutos');
+});
+
+test('detalhes do idioma original falham: usa a capa da busca', async () => {
+  const routes = happyRoutes();
+  const f = fakeFetch(url => url.pathname === '/3/movie/10' ? json({}, 500) : routes(url));
+  const t = await setup({ fetch: f });
+  const m = movie('X');
+  t.service.enqueue([m]);
+  await t.service.idle();
+  assert.equal(f.calls.find(c => c.url.hostname === 'image.tmdb.org').url.pathname, '/t/p/w342/traduzido-pt.jpg');
+  assert.ok(t.service.info(m).poster);
+});

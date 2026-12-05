@@ -6,7 +6,7 @@ import path from 'node:path';
 import { probeDuration } from './media-info.js';
 
 /**
- * @typedef {{ status: 'ok'|'nao-achado'|'erro'|'sem-chave', duration: number|null, tmdbId?: number, poster?: string, rule?: number, at: number }} MetaEntry
+ * @typedef {{ status: 'ok'|'nao-achado'|'erro'|'sem-chave', duration: number|null, tmdbId?: number, poster?: string, rule?: number, failedAt?: number, at: number }} MetaEntry
  * @typedef {{ title: string, year: number|null, path: string }} MovieRef
  */
 
@@ -112,7 +112,11 @@ export class PosterService {
     if (e.status === 'erro') return this.now() - e.at > RETRY_AFTER_MS;
     // Filmes vistos antes de existir a chave: buscam assim que ela for configurada.
     if (e.status === 'sem-chave') return Boolean(this.tmdbKey);
-    if (e.status === 'ok') return e.rule !== POSTER_RULE || !e.poster || !fs.existsSync(path.join(this.postersDir, e.poster));
+    if (e.status === 'ok') {
+      if (!e.poster || !fs.existsSync(path.join(this.postersDir, e.poster))) return true;
+      // Capa de uma regra antiga: refaz, mas espera depois de uma tentativa que falhou.
+      return e.rule !== POSTER_RULE && (!e.failedAt || this.now() - e.failedAt > RETRY_AFTER_MS);
+    }
     return false;
   }
 
@@ -157,9 +161,18 @@ export class PosterService {
 
   async #process(key, movie) {
     const duration = await this.probe(movie.path);
+    const old = this.store.get(key);
+    const hadPoster = old && old.status === 'ok' && old.poster;
     const save = async entry => {
-      this.store.set(key, { duration, at: this.now(), ...entry });
+      // Se a capa antiga ainda vale e a nova busca não deu certo, fica com a antiga.
+      if (hadPoster && entry.status !== 'ok') {
+        entry = entry.status === 'erro'
+          ? { ...old, failedAt: this.now() }
+          : { ...old, rule: POSTER_RULE }; // nada melhor no TMDB: a antiga passa a valer
+      }
+      this.store.set(key, { ...entry, duration, at: this.now() });
       await this.store.flush().catch(err => this.log('Capas: não consegui gravar os metadados:', this.#safe(err)));
+      this.onChange(); // duração e capa novas chegam às telas abertas
     };
     if (!this.tmdbKey) return save({ status: 'sem-chave' });
 
@@ -172,8 +185,12 @@ export class PosterService {
       // Capa principal: a do idioma original do filme (inglês, coreano...), não a traduzida.
       let chosen = null;
       if (found.original_language) {
-        const details = await this.#tmdb(`/movie/${found.id}`, { language: found.original_language });
-        chosen = details.poster_path || null;
+        try {
+          const details = await this.#tmdb(`/movie/${found.id}`, { language: found.original_language });
+          chosen = details.poster_path || null;
+        } catch (err) {
+          this.log('Capas: sem detalhes de', movie.title + ', usando a capa da busca:', this.#safe(err));
+        }
       }
       chosen = chosen || found.poster_path;
       if (!chosen) return save({ status: 'nao-achado', tmdbId: found.id });
@@ -184,11 +201,9 @@ export class PosterService {
       const poster = sha16(key + chosen) + '.jpg';
       await fsp.mkdir(this.postersDir, { recursive: true });
       await this.resize(buffer, path.join(this.postersDir, poster));
-      const old = this.store.get(key);
       await save({ status: 'ok', tmdbId: found.id, poster, rule: POSTER_RULE });
       // Capa trocada (regra nova): apaga o arquivo antigo para não acumular.
       if (old && old.poster && old.poster !== poster) await fsp.rm(path.join(this.postersDir, old.poster), { force: true }).catch(() => {});
-      this.onChange();
     } catch (err) {
       this.log('Capas: não consegui buscar', movie.title + ':', this.#safe(err));
       await save({ status: 'erro' });

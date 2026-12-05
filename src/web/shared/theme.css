@@ -1,17 +1,18 @@
 /* Visual "Sala de projeção": tela de escolher filme da TV e do celular.
    Compatível com o navegador da TV (Chrome 94): sem color-mix, :has, @container, nesting, dvh.
+   As fontes são guardadas por um ano: ao trocar um .ttf, suba o ?v= das URLs.
    Tamanhos em múltiplos de --u (1vh na TV; px no celular).
    Destaque azul só com o cursor em cima (:hover) ou foco de teclado (:focus-visible), nunca por um clique anterior. */
 
 @font-face {
   font-family: 'Big Shoulders Display';
-  src: url('/shared/fonts/big-shoulders-display.ttf') format('truetype');
+  src: url('/shared/fonts/big-shoulders-display.ttf?v=1') format('truetype');
   font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
   font-family: 'Big Shoulders Text';
-  src: url('/shared/fonts/big-shoulders-text.ttf') format('truetype');
+  src: url('/shared/fonts/big-shoulders-text.ttf?v=1') format('truetype');
   font-weight: 100 900;
   font-display: swap;
 }

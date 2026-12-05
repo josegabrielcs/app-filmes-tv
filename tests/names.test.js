@@ -22,6 +22,15 @@ for (const [file, title, year] of cases) {
   });
 }
 
+test('cleanName usa o último ano quando o título tem um ano', () => {
+  assert.deepEqual(cleanName('Wonder.Woman.1984.2020.1080p.mkv'), { title: 'Wonder Woman 1984', year: 2020 });
+  assert.deepEqual(cleanName('Blade Runner 2049 (2017).mkv'), { title: 'Blade Runner 2049', year: 2017 });
+});
+
+test('cleanName não confunde resolução com ano', () => {
+  assert.deepEqual(cleanName('Filme.Qualquer.1920x1080.mkv'), { title: 'Filme Qualquer 1920x1080', year: null });
+});
+
 test('cleanName ignora ano no futuro distante', () => {
   assert.deepEqual(cleanName('Viagem 2099.mp4'), { title: 'Viagem 2099', year: null });
 });
