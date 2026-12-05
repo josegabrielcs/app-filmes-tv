@@ -11,15 +11,20 @@ export function expandHome(p) {
 
 /**
  * Lê o config.json e aplica os padrões.
- * @returns {{ folders: string[], port: number, dataFile: string }}
+ * @returns {{ folders: string[], port: number, dataFile: string, dataDir: string, tmdbKey: string|null }}
  */
 export function loadConfig(filePath) {
   const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  const dataFile = raw.dataFile
+    ? expandHome(raw.dataFile)
+    : path.join(os.homedir(), '.local', 'share', 'filmes-tv', 'progress.json');
+  const tmdbKey = typeof raw.tmdbKey === 'string' && raw.tmdbKey.trim() ? raw.tmdbKey.trim() : null;
   return {
     folders: (raw.folders || []).map(expandHome),
     port: Number(raw.port) || 8080,
-    dataFile: raw.dataFile
-      ? expandHome(raw.dataFile)
-      : path.join(os.homedir(), '.local', 'share', 'filmes-tv', 'progress.json'),
+    dataFile,
+    // Metadados e capas ficam ao lado do progress.json.
+    dataDir: path.dirname(dataFile),
+    tmdbKey,
   };
 }

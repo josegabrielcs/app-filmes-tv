@@ -25,3 +25,13 @@ test('respeita porta e dataFile informados', async () => {
   assert.equal(cfg.port, 9000);
   assert.equal(cfg.dataFile, path.join(os.homedir(), 'p.json'));
 });
+
+test('tmdbKey e dataDir', async () => {
+  const sem = loadConfig(await writeConfig({ folders: [] }));
+  assert.equal(sem.tmdbKey, null);
+  assert.equal(sem.dataDir, path.join(os.homedir(), '.local', 'share', 'filmes-tv'));
+  assert.equal(loadConfig(await writeConfig({ folders: [], tmdbKey: '  ' })).tmdbKey, null);
+  const com = loadConfig(await writeConfig({ folders: [], tmdbKey: ' abc123 ', dataFile: '/tmp/x/p.json' }));
+  assert.equal(com.tmdbKey, 'abc123');
+  assert.equal(com.dataDir, path.resolve('/tmp/x'));
+});

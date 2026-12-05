@@ -35,13 +35,13 @@ Protótipo de referência (visual final): https://claude.ai/artifact/JAVioRib3zk
 **3. Capa pelo TMDB** (`src/server/posters.js`, novo)
 - Precisa de uma chave da API do TMDB em `config.json` (`"tmdbKey"`). **Sem a chave, o app funciona normalmente**, só que todas as capas são desenhadas.
 - Busca `search/movie` com o nome limpo e o ano (`language=pt-BR`) e usa o primeiro resultado. Se nada vier com o ano, tenta uma vez sem ele.
-- Capa: prefere um pôster em português (`movie/{id}/images`, `include_image_language=pt,null,en`). Se não houver, usa o pôster padrão.
+- Capa: prefere um pôster em português (`movie/{id}/images`, pt-BR antes de pt-PT). Se não houver, usa o pôster padrão da busca e, por último, um pôster sem idioma (esses costumam vir sem o título escrito).
 - Baixa no tamanho `w342` e reduz com o **ffmpeg** para 300 px de largura em JPEG (cerca de 20 a 30 KB).
 - **Tudo é feito uma vez e guardado em disco**, em `~/.local/share/filmes-tv/` (onde já fica o `progress.json`):
   - `posters/<chave>.jpg` com as imagens;
   - `metadata.json` com ano, duração, id do TMDB e situação (`ok`, `nao-achado`, `erro`) para cada filme.
 - A **chave** de cada filme é o nome limpo + ano, e não o caminho do arquivo. Assim, se o pendrive montar em outro lugar ou o arquivo mudar de pasta, a capa continua valendo, e renomear o arquivo faz uma nova busca.
-- `nao-achado` não é buscado de novo. `erro` (sem internet, TMDB fora do ar) é tentado de novo na próxima varredura.
+- `nao-achado` não é buscado de novo. `erro` (sem internet, TMDB fora do ar) é tentado de novo numa varredura **pelo menos 10 minutos depois**.
 - **Em segundo plano e em fila:** um filme por vez, sem segurar a resposta da lista. A TV nunca acessa a internet.
 - Ao terminar um filme, o servidor avisa os aparelhos conectados pelo WebSocket que já existe (`{type:'library'}`), e a TV e o celular recarregam a lista sozinhos.
 
