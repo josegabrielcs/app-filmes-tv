@@ -16,6 +16,7 @@ const ID = {
   ContentCompSettings: 0x4255, ContentEncryption: 0x5035, Cues: 0x1C53BB6B, CuePoint: 0xBB,
   CueTime: 0xB3, CueTrackPositions: 0xB7, CueTrack: 0xF7, CueClusterPosition: 0xF1,
   CueRelativePosition: 0xF0, CueDuration: 0xB2, Cluster: 0x1F43B675, Timestamp: 0xE7,
+  ContentEncodingScope: 0x5032, CRC32: 0xBF, Void: 0xEC,
   BlockGroup: 0xA0, Block: 0xA1, SimpleBlock: 0xA3, BlockDuration: 0x9B,
 };
 const TYPE_VIDEO = 1;
@@ -121,7 +122,10 @@ function parseTracks(buf, h) {
         const encs = [...children(buf, c.data, c.data + c.size)].filter(x => x.id === ID.ContentEncoding);
         if (encs.length > 1) t.unsupported = true;
         for (const enc of encs) {
-          for (const k of children(buf, enc.data, enc.data + enc.size)) {
+          const kids = [...children(buf, enc.data, enc.data + enc.size)];
+          const scope = kids.find(k => k.id === ID.ContentEncodingScope);
+          if (scope && !(uint(buf, scope) & 1)) continue; // só vale para o CodecPrivate, não para as falas
+          for (const k of kids) {
             if (k.id === ID.ContentEncryption) t.unsupported = true;
             if (k.id !== ID.ContentCompression) continue;
             let algo = 0; // zlib é o padrão
@@ -189,11 +193,11 @@ function payloadText(track, payload) {
  * As falas das faixas `streamIndexes` (os índices do ffprobe), lidas pelo índice do MKV.
  * @returns {Promise<Map<number, Cue[]>|null>} null: não deu para ler assim (use o ffmpeg)
  */
-export async function readMkvSubtitles(videoPath, streamIndexes) {
+export async function readMkvSubtitles(videoPath, streamIndexes, expected = new Map()) {
   let fh;
   try {
     fh = await fs.open(videoPath, 'r');
-    return await readWith(new Reader(fh), streamIndexes);
+    return await readWith(new Reader(fh), streamIndexes, expected);
   } catch (err) {
     if (process.env.MKV_DEBUG) console.error('mkv:', err.message);
     if (!(err instanceof Fail) && !(err instanceof RangeError)) console.error('Legendas: leitura rápida do MKV falhou:', err.message);
@@ -203,7 +207,7 @@ export async function readMkvSubtitles(videoPath, streamIndexes) {
   }
 }
 
-async function readWith(r, streamIndexes) {
+async function readWith(r, streamIndexes, expected) {
   // Cabeçalho EBML e o começo do Segment.
   const head = await r.small(0, 64);
   const ebml = header(head, 0);
@@ -248,7 +252,8 @@ async function readWith(r, streamIndexes) {
   if (tr.h.id !== ID.Tracks) fail('Tracks fora do lugar');
   const tracks = parseTracks(tr.buf, tr.h);
   // O índice do ffprobe segue a ordem das faixas no arquivo; com uma faixa de tipo raro, poderia não seguir.
-  if (tracks.some(t => ![TYPE_VIDEO, TYPE_AUDIO, TYPE_SUBTITLE].includes(t.type))) fail('faixa de tipo raro');
+  // (O ffmpeg também pula faixas sem CodecID.)
+  if (tracks.some(t => ![TYPE_VIDEO, TYPE_AUDIO, TYPE_SUBTITLE].includes(t.type) || !t.codec)) fail('faixa de tipo raro');
   const wanted = new Map(); // número da faixa no MKV → índice do ffprobe
   for (const i of streamIndexes) {
     const t = tracks[i];
@@ -274,12 +279,19 @@ async function readWith(r, streamIndexes) {
     seen.add(key + ':' + e.number);
     let cl = clusters.get(e.cluster);
     if (!cl) {
-      const buf = await r.small(seg + e.cluster, 32);
+      const buf = await r.small(seg + e.cluster, 64);
       const h = header(buf, 0);
       if (h.id !== ID.Cluster) fail('Cluster fora do lugar');
+      // O Timestamp vem no começo do Cluster, às vezes depois de um CRC-32 ou de um Void.
       let time = null;
-      const first = header(buf, h.data);
-      if (first.id === ID.Timestamp && first.size !== null && first.data + first.size <= buf.length) time = uint(buf, first);
+      let off = h.data;
+      for (let k = 0; k < 3 && off + 2 < buf.length; k++) {
+        const c = header(buf, off);
+        if (c.size === null || c.data + c.size > buf.length) break;
+        if (c.id === ID.Timestamp) { time = uint(buf, c); break; }
+        if (c.id !== ID.CRC32 && c.id !== ID.Void) break;
+        off = c.data + c.size;
+      }
       cl = { data: seg + e.cluster + h.data, time };
       clusters.set(e.cluster, cl);
     }
@@ -304,7 +316,9 @@ async function readWith(r, streamIndexes) {
     const start = units * scale / 1e9;
     out.get(wanted.get(e.number)).push({ start, end: duration ? start + duration * scale / 1e9 : null, text });
   }
-  for (const cues of out.values()) {
+  for (const [i, cues] of out) {
+    // Índice com só parte das falas (o arquivo diz ter mais): melhor o ffmpeg ler tudo.
+    if (expected.get(i) && cues.length < expected.get(i)) fail('índice incompleto');
     cues.sort((a, b) => a.start - b.start);
     cues.forEach((c, i) => {
       if (c.end === null) c.end = Math.min(c.start + NO_END, cues[i + 1] ? cues[i + 1].start : Infinity);

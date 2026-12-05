@@ -291,7 +291,9 @@ export async function createApp({ folders, progress, webRoot, posters = null, pr
         const movie = await findMovie(parts[2]);
         if (!movie) return notFound(res, 'filme não encontrado');
         if (parts.length === 4) {
-          const options = await listSubtitles(movie.path);
+          // Com outro filme aberto na TV, não lê o pendrive por baixo dele.
+          const open = playingPath();
+          const options = await listSubtitles(movie.path, { prefetch: !open || open === movie.path });
           return sendJson(res, 200, options.map(({ path: _p, ...rest }) => rest));
         }
         if (parts.length === 6 && parts[5] === 'cues') {

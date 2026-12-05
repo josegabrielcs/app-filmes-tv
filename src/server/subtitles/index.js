@@ -13,10 +13,11 @@ export { setExtractDir } from './extract.js';
 const CACHE_SIZE = 20;
 const cache = new Map();
 
-export async function listSubtitles(videoPath) {
+/** @param {{ prefetch?: boolean }} [options] prefetch: false com outro filme aberto na TV */
+export async function listSubtitles(videoPath, { prefetch = true } = {}) {
   const [sidecar, embedded] = await Promise.all([listSidecarSubtitles(videoPath), listEmbeddedSubtitles(videoPath)]);
   // Quem lista as legendas está para assistir: as embutidas já começam a sair do arquivo.
-  if (embedded.length) ensureExtraction(videoPath, embedded.map(o => o.streamIndex), false).catch(() => {});
+  if (prefetch && embedded.length) ensureExtraction(videoPath, embedded.map(o => o.streamIndex), false).catch(() => {});
   return rankSubtitles(videoPath, [...sidecar, ...embedded]);
 }
 

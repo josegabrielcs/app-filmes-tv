@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { readMkvSubtitles, toSrt } from './mkv.js';
+import { listEmbeddedSubtitles } from './embedded.js';
 
 // Primeiro tenta a leitura rápida do MKV (mkv.js): pelo índice do arquivo, pula direto para cada
 // fala, em segundos. Se não der, o ffmpeg lê o arquivo inteiro (num pendrive, 1 a 3 minutos), com
@@ -29,6 +30,11 @@ export function setExtractDir(dir) {
 const jobs = new Map();
 /** @type {Job|null} só uma leitura do pendrive por vez */
 let running = null;
+// Extração que falhou: não tenta de novo a cada pedido da TV (o ffmpeg releria o arquivo inteiro).
+const failures = new Map(); // pasta → quando falhou
+const RETRY_FAILED_MS = 10 * 60 * 1000;
+// ffmpeg travado (ex.: pendrive arrancado) não pode ocupar a vaga para sempre.
+const FFMPEG_TIMEOUT_MS = 15 * 60 * 1000;
 
 async function dirFor(videoPath) {
   const st = await fs.stat(videoPath);
@@ -58,6 +64,10 @@ export async function ensureExtraction(videoPath, indexes, urgent) {
     return known;
   }
   if (!urgent && running && running.dir !== dir) return null;
+  if (Date.now() - (failures.get(dir) || -Infinity) < RETRY_FAILED_MS) {
+    return { dir, videoPath, background: !urgent, upTo: 0, done: false, failed: true, cancelled: false,
+      proc: null, ready: Promise.resolve(), finished: Promise.resolve() };
+  }
   let finish;
   /** @type {Job} */
   const job = {
@@ -67,6 +77,7 @@ export async function ensureExtraction(videoPath, indexes, urgent) {
   jobs.set(dir, job);
   job.ready = prepare(job, videoPath, indexes, finish).catch(err => {
     job.failed = !job.cancelled;
+    if (job.failed) failures.set(dir, Date.now());
     if (jobs.get(dir) === job) jobs.delete(dir);
     if (running === job) running = null;
     finish();
@@ -84,16 +95,26 @@ async function prepare(job, videoPath, indexes, finish) {
     finish();
     return;
   } catch { /* ainda não extraído */ }
-  if (running && running !== job) cancel(running);
+  if (running && running !== job) {
+    // Leitura de fundo não passa na frente de outra (ex.: a TV pediu a legenda nesse meio-tempo).
+    if (job.background) {
+      cancel(job);
+      throw new Error('cancelada');
+    }
+    cancel(running);
+  }
   running = job;
   await fs.rm(job.dir, { recursive: true, force: true });
   await fs.mkdir(job.dir, { recursive: true });
   if (job.cancelled) throw new Error('cancelada');
   if (/\.(mkv|webm)$/i.test(videoPath)) {
-    const fast = await readMkvSubtitles(videoPath, indexes);
+    // Quantas falas o arquivo diz ter em cada faixa: o índice tem que ter todas.
+    const expected = new Map((await listEmbeddedSubtitles(videoPath)).filter(o => o.frames).map(o => [o.streamIndex, o.frames]));
+    const fast = await readMkvSubtitles(videoPath, indexes, expected);
     if (job.cancelled) throw new Error('cancelada');
     if (fast) {
       for (const [i, cues] of fast) await fs.writeFile(path.join(job.dir, i + '.srt'), toSrt(cues));
+      if (job.cancelled) throw new Error('cancelada'); // a pasta pode já ser de outra extração
       await fs.writeFile(path.join(job.dir, DONE_FILE), JSON.stringify({ video: videoPath, indexes, fast: true }));
       job.done = true;
       job.upTo = Infinity;
@@ -108,6 +129,8 @@ async function prepare(job, videoPath, indexes, finish) {
   }
   const proc = spawn(ffmpegBin(), args, { stdio: ['ignore', 'pipe', 'pipe'] });
   job.proc = proc;
+  const timer = setTimeout(() => { errText = 'demorou demais'; proc.kill('SIGKILL'); }, FFMPEG_TIMEOUT_MS);
+  timer.unref?.();
   let errText = '';
   let line = '';
   proc.stdout.on('data', chunk => {
@@ -121,6 +144,7 @@ async function prepare(job, videoPath, indexes, finish) {
   proc.stderr.on('data', chunk => { errText = (errText + chunk.toString()).slice(-500); });
   proc.on('error', err => { errText = err.message; });
   proc.on('close', async code => {
+    clearTimeout(timer);
     job.proc = null;
     if (running === job) running = null;
     if (code === 0 && !job.cancelled) {
@@ -129,6 +153,7 @@ async function prepare(job, videoPath, indexes, finish) {
       job.upTo = Infinity;
     } else {
       job.failed = !job.cancelled;
+      if (job.failed) failures.set(job.dir, Date.now());
       if (jobs.get(job.dir) === job) jobs.delete(job.dir);
       if (!job.cancelled) console.error('Legendas: o ffmpeg falhou:', errText.trim() || 'código ' + code);
     }

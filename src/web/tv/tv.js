@@ -27,6 +27,8 @@ let subtitleOptions = null;
 let cuesToken = 0;
 let cuesTimer = 0;
 const CUES_POLL_MS = 3000; // legenda embutida ainda saindo do arquivo: pede de novo
+const CUES_RETRY_MS = 10000; // erro com a legenda pela metade: tenta de novo algumas vezes
+const CUES_RETRIES = 5;
 let toastTimer = 0;
 let reloadWhenClosed = false; // capas chegaram com o popup aberto
 let sel = -1; // capa destacada pelas teclas (-1: nenhuma; -2: a do último filme, ao voltar dele)
@@ -324,7 +326,8 @@ function load(cmd) {
   enterFullscreen(() => toast('Aperte o botão azul para tela cheia.', 6000));
   // Mesma TV reconectando no meio do mesmo filme: não recarrega o vídeo.
   if (current && current.movieId === cmd.movieId && video.getAttribute('src')) {
-    if (current.subtitleId !== cmd.subtitleId) setSubtitle(cmd.subtitleId);
+    // Legenda nova, ou a mesma ainda pela metade (o servidor pode ter reiniciado): busca de novo.
+    if (current.subtitleId !== cmd.subtitleId || current.cuesUpTo !== Infinity) setSubtitle(cmd.subtitleId);
     current.offset = cmd.offset;
     if (current.ready && Math.abs(video.currentTime - cmd.startAt) > 5) video.currentTime = cmd.startAt;
     return;
@@ -436,14 +439,14 @@ function setSubtitle(subtitleId) {
   clearTimeout(cuesTimer);
   const token = ++cuesToken;
   renderSubtitle();
-  if (subtitleId) fetchCues(token, current.movieId, subtitleId);
+  if (subtitleId) fetchCues(token, current.movieId, subtitleId, 0);
 }
 
 /**
  * Busca as falas. A legenda embutida num MKV sai do arquivo aos poucos (o servidor precisa ler o
  * arquivo inteiro do pendrive): enquanto vier pela metade, pede de novo a cada 3 s.
  */
-async function fetchCues(token, movieId, subtitleId) {
+async function fetchCues(token, movieId, subtitleId, failures) {
   const stale = () => token !== cuesToken || !current || current.movieId !== movieId;
   try {
     const res = await fetch('/api/movies/' + movieId + '/subtitles/' + encodeURIComponent(subtitleId) + '/cues');
@@ -454,9 +457,14 @@ async function fetchCues(token, movieId, subtitleId) {
     current.cues = cues;
     current.cuesUpTo = partial ? Number(res.headers.get('X-Subtitle-Up-To')) || 0 : Infinity;
     renderSubtitle();
-    if (partial) cuesTimer = setTimeout(() => { if (!stale()) fetchCues(token, movieId, subtitleId); }, CUES_POLL_MS);
+    if (partial) cuesTimer = setTimeout(() => { if (!stale()) fetchCues(token, movieId, subtitleId, 0); }, CUES_POLL_MS);
   } catch (e) {
     if (stale()) return;
+    // Já vinha chegando aos poucos: um erro no meio (servidor reiniciando) não é o fim.
+    if (current.cuesUpTo !== -1 && failures < CUES_RETRIES) {
+      cuesTimer = setTimeout(() => { if (!stale()) fetchCues(token, movieId, subtitleId, failures + 1); }, CUES_RETRY_MS);
+      return;
+    }
     current.cuesUpTo = Infinity;
     renderSubtitle();
     toast('Não consegui carregar a legenda.');
@@ -517,6 +525,7 @@ async function fillSubMenu(at) {
     }
   }
   if (!current || current.movieId !== movieId) return;
+  if (!video.paused) return; // voltou a tocar (▶ do controle) antes de a lista chegar: desiste de abrir
   subChoices = [{ id: null, label: 'Sem legenda' }].concat(subtitleOptions);
   subIndex = Math.max(0, subChoices.map(o => o.id).indexOf(current.subtitleId || null));
   const ul = $('sub-options');
@@ -549,7 +558,8 @@ function markSubtitle() {
 /** Aplica a legenda destacada e fecha o quadro (o filme continua se estava tocando). */
 function confirmSubtitle() {
   if (!subChoices[subIndex]) return;
-  command({ type: 'setSubtitle', subtitleId: subChoices[subIndex].id });
+  const id = subChoices[subIndex].id;
+  if (!current || id !== (current.subtitleId || null)) command({ type: 'setSubtitle', subtitleId: id });
   closeSubMenu(true);
 }
 
@@ -616,6 +626,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (current) {
+    if (subOpening && (k === KEY_GREEN || k === KEY_RED)) { e.preventDefault(); return; } // quadro abrindo
     if (k === KEY_RED) { e.preventDefault(); subtitleKey(); }
     else if (!$('sub-menu').hidden && k === KEY_GREEN) { e.preventDefault(); confirmSubtitle(); }
     else if (!$('sub-menu').hidden && (k === KEY_YELLOW || k === KEY_STOP)) { e.preventDefault(); closeSubMenu(true); }

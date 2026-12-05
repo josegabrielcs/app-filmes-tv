@@ -113,6 +113,7 @@ export async function listEmbeddedSubtitles(videoPath) {
     };
     if (tags.language) option.language = tags.language;
     if (sparse) option.sparse = true;
+    if (Number.isFinite(frames) && frames > 0) option.frames = frames; // falas que o arquivo diz ter
     return option;
   });
   if (key) {

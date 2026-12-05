@@ -75,3 +75,9 @@ test('não é MKV: devolve null', async () => {
   assert.equal(await readMkvSubtitles(f, [1]), null);
   assert.equal(await readMkvSubtitles(path.join(dir, 'nao-existe.mkv'), [1]), null);
 });
+
+test('índice com menos falas do que o arquivo diz ter: devolve null (o ffmpeg lê tudo)', { skip }, async () => {
+  const v = path.join(dir, 'Filme.mkv');
+  assert.ok(await readMkvSubtitles(v, [1], new Map([[1, 3]])), 'com a contagem certa funciona');
+  assert.equal(await readMkvSubtitles(v, [1], new Map([[1, 4]])), null);
+});
