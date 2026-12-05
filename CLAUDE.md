@@ -4,6 +4,7 @@ Player leve para assistir, numa TV Samsung (BE32T-B, Tizen, navegador), os filme
 
 - Converse com o usuário em **português do Brasil**.
 - Design aprovado: `docs/superpowers/specs/2026-11-30-player-filmes-tv-design.md`
+- Ideias de evolução ainda não decididas: `docs/ideias-futuras.md`.
 - Plano de implementação: `docs/superpowers/plans/2026-11-30-player-filmes-tv.md`. Execução **nativa**: implemente as tarefas em ordem nesta sessão, marcando os checkboxes do plano, e peça uma revisão independente do branch inteiro no final.
 - Commits terminam com a linha `Co-Authored-By` do Claude.
 
