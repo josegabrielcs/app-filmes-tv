@@ -71,6 +71,7 @@ body {
   color: var(--ink);
 }
 .sub-menu h2 { margin: 0 0 2.4vh; font: 800 6vh/1 var(--display); }
+.sub-hint { margin: -1vh 0 2.4vh; color: var(--mute); font-size: 2.8vh; }
 .sub-menu ul { list-style: none; margin: 0 0 2.4vh; padding: 0; }
 .sub-menu li { margin-bottom: 1.2vh; }
 #movie-screen .sub-menu li button {

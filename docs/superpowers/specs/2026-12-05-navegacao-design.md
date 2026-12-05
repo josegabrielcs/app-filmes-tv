@@ -17,7 +17,8 @@ Aprovado pelo usuário em 2026-12-05 e ajustado depois do primeiro teste na TV. 
 | Filme | Amarelo ou ⏹ | sai do filme |
 | Filme | Info | mostra por alguns segundos o nome, o tempo e quanto falta |
 | Filme | Verde | toca / pausa |
-| Filme | Vermelho | legendas (antes era o verde) |
+| Filme | Vermelho | abre o quadro de legendas; com ele aberto, cada toque passa para a próxima legenda (já aplicada) e o quadro fecha sozinho em 3 s |
+| Quadro de legendas | Amarelo ou ⏹ | fecha o quadro (sem sair do filme) |
 | Filme | Azul | tela cheia (como antes) |
 
 No filme, ⏪ ▶ ⏸ ⏩ continuam com o navegador, que já age sozinho no vídeo.

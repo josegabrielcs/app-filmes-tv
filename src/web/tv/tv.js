@@ -292,7 +292,7 @@ function handleCommand(cmd) {
     case 'subtitle':
       if (!current) return;
       setSubtitle(cmd.subtitleId);
-      toast(cmd.subtitleId ? 'Legenda: ' + subtitleLabel(cmd.subtitleId) : 'Sem legenda');
+      if ($('sub-menu').hidden) toast(cmd.subtitleId ? 'Legenda: ' + subtitleLabel(cmd.subtitleId) : 'Sem legenda');
       return;
     case 'offset':
       if (!current) return;
@@ -457,7 +457,13 @@ function subtitleLabel(id) {
   return o ? o.label : id.replace(/^file:/, '');
 }
 
-async function openSubMenu() {
+// Quadro de legendas. Pelo vermelho: o 1º toque abre, os seguintes trocam para a próxima legenda
+// (já aplicada) e o quadro fecha sozinho 3 s depois. Pelo clique: abre com a legenda atual sob o cursor.
+let subChoices = [];
+let subIndex = 0;
+let subCloseTimer = 0;
+
+async function openSubMenu(at) {
   if (!current) return;
   const movieId = current.movieId;
   if (!subtitleOptions) {
@@ -468,27 +474,59 @@ async function openSubMenu() {
     }
   }
   if (!current || current.movieId !== movieId) return;
+  subChoices = [{ id: null, label: 'Sem legenda' }].concat(subtitleOptions);
+  subIndex = Math.max(0, subChoices.map(o => o.id).indexOf(current.subtitleId || null));
   const ul = $('sub-options');
   ul.textContent = '';
-  const choices = [{ id: null, label: 'Sem legenda' }].concat(subtitleOptions);
-  choices.forEach(o => {
+  subChoices.forEach((o, i) => {
     const li = document.createElement('li');
-    const b = button(o.label, o.id === current.subtitleId ? 'current' : '', () => {
-      command({ type: 'setSubtitle', subtitleId: o.id });
+    li.appendChild(button(o.label, '', () => {
+      chooseSubtitle(i);
       closeSubMenu();
-    });
-    li.appendChild(b);
+    }));
     ul.appendChild(li);
   });
-  $('sub-menu').hidden = false;
+  markSubtitle();
+  const menu = $('sub-menu');
+  menu.style.transform = '';
+  menu.hidden = false;
+  if (at) placeMenuUnderCursor(menu, at);
+}
+
+function markSubtitle() {
+  const bs = $('sub-options').querySelectorAll('button');
+  for (let i = 0; i < bs.length; i++) bs[i].classList.toggle('current', i === subIndex);
+}
+
+function chooseSubtitle(i) {
+  subIndex = i;
+  markSubtitle();
+  command({ type: 'setSubtitle', subtitleId: subChoices[i].id });
+}
+
+/** Vermelho: abre o quadro; com ele aberto, passa para a próxima legenda. */
+function subtitleKey() {
+  if ($('sub-menu').hidden) openSubMenu();
+  else if (subChoices.length) chooseSubtitle((subIndex + 1) % subChoices.length);
+  clearTimeout(subCloseTimer);
+  subCloseTimer = setTimeout(closeSubMenu, 3000);
+}
+
+/** Desloca o quadro para a legenda atual ficar sob o cursor, sem sair da tela. */
+function placeMenuUnderCursor(menu, at) {
+  const cur = menu.querySelector('button.current');
+  if (!cur) return;
+  const b = cur.getBoundingClientRect();
+  const r = menu.getBoundingClientRect();
+  const m = 16;
+  const dx = Math.max(m - r.left, Math.min(window.innerWidth - m - r.right, at.x - (b.left + b.width / 2)));
+  const dy = Math.max(m - r.top, Math.min(window.innerHeight - m - r.bottom, at.y - (b.top + b.height / 2)));
+  menu.style.transform = 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px)';
 }
 
 function closeSubMenu() {
+  clearTimeout(subCloseTimer);
   $('sub-menu').hidden = true;
-}
-
-function toggleSubMenu() {
-  if ($('sub-menu').hidden) openSubMenu(); else closeSubMenu();
 }
 
 /** Info no filme: mostra a faixa de baixo (nome e tempo) por 5 s. */
@@ -523,7 +561,8 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (current) {
-    if (k === KEY_RED) { e.preventDefault(); toggleSubMenu(); }
+    if (k === KEY_RED) { e.preventDefault(); subtitleKey(); }
+    else if (!$('sub-menu').hidden && (k === KEY_YELLOW || k === KEY_STOP)) { e.preventDefault(); closeSubMenu(); }
     else if (k === KEY_GREEN) { e.preventDefault(); if (video.paused) playVideo(); else video.pause(); }
     else if (k === KEY_YELLOW || k === KEY_STOP) { e.preventDefault(); exitMovie(); }
     else if (k === KEY_INFO) { e.preventDefault(); showTime(); }
@@ -562,7 +601,7 @@ document.addEventListener('keyup', e => {
 
 document.addEventListener('fullscreenchange', updateFullscreenHint);
 document.addEventListener('webkitfullscreenchange', updateFullscreenHint);
-$('btn-subs').addEventListener('click', openSubMenu);
+$('btn-subs').addEventListener('click', e => openSubMenu({ x: e.clientX, y: e.clientY }));
 $('btn-play').addEventListener('click', () => playVideo());
 $('btn-fs').addEventListener('click', toggleFullscreen);
 // Sem os controles nativos: clicar no vídeo toca/pausa, e clicar na barra pula para aquele ponto.
