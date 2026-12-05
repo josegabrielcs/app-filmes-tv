@@ -55,3 +55,24 @@ O celular (Android, Chrome) abriu `http://10.0.0.5:8080` e tocou vídeo. A TV ta
 - `.mkv` toca: **nada de remux**, o escopo segue como está.
 - `.avi` (XviD) não toca: o usuário decidiu **esconder os `.avi` da lista**.
 - Voltar/setas/OK não chegam à página: o usuário escolheu **cursor do navegador + teclas coloridas**. Lista com botões grandes clicáveis; no filme, ▶ ⏸ ⏪ ⏩ ficam com o navegador, verde abre as legendas e amarelo sai do filme. Task 9 ajustada.
+
+## Teste de teclas na lista, sem vídeo (2026-12-04)
+
+Página de teste sem `<video>`, controle antigo da TV. Ordem apertada: vermelho, verde, amarelo, azul, ⏪, ▶, ⏸, ⏩, Info, Stop.
+
+| Tecla | Chega à página? | `key` | `keyCode` |
+|---|---|---|---|
+| Vermelho | `keydown` + `keyup` | `XF86Red` | 403 |
+| Verde | `keydown` + `keyup` | `XF86Green` | 404 |
+| Amarelo | `keydown` + `keyup` | `XF86Yellow` | 405 |
+| Azul | `keydown` + `keyup` | `XF86Blue` | 406 |
+| ⏪ | só `keyup` | `XF86AudioRewind` | 412 |
+| ▶ | só `keyup` | `XF86AudioPlay` | 415 |
+| ⏸ | só `keyup` | `XF86AudioPause` | 19 |
+| ⏩ | só `keyup` | `XF86AudioNext` | 417 |
+| Info | `keydown` + `keyup` | `XF86Info` | 457 |
+| ⏹ Stop | `keydown` + `keyup` | `XF86AudioStop` | 413 |
+
+- As teclas de mídia chegam só no `keyup`: cada toque conta uma vez, e segurar não repete.
+- O controle não tem CH+/CH−; números, setas, OK e Voltar continuam com o navegador (teste de 2026-11-30).
+- Houve dois pares `blur`/`focus` entre o ⏩ e o Info (alguma tecla abriu algo do navegador por cima); a página voltou a receber teclas depois.
