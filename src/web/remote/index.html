@@ -12,27 +12,33 @@
 <div id="tv-off" class="banner warn" hidden>TV não conectada. Abra o endereço /tv no navegador da TV.</div>
 <div id="conn" class="banner error" hidden>Sem conexão com o notebook… tentando de novo</div>
 
-<section id="now" class="now" hidden>
-  <div class="now-title" id="now-title"></div>
-  <div class="time"><span id="now-pos">0:00</span><span id="now-dur">0:00</span></div>
-  <input id="seek" type="range" min="0" max="0" step="1" value="0" aria-label="Posição no filme">
-  <div class="transport">
-    <button id="back10" aria-label="Voltar 10 segundos">⏪ 10</button>
-    <button id="toggle" class="primary" aria-label="Tocar ou pausar">⏯</button>
-    <button id="fwd10" aria-label="Avançar 10 segundos">10 ⏩</button>
-  </div>
-  <label class="field">Legenda
-    <select id="now-sub"></select>
-  </label>
-  <div class="offset">
-    <span>Atraso da legenda</span>
-    <div class="offset-row">
-      <button id="off-minus" aria-label="Adiantar a legenda meio segundo">−0,5 s</button>
-      <span id="off-value">0 s</span>
-      <button id="off-plus" aria-label="Atrasar a legenda meio segundo">+0,5 s</button>
+<section id="now" class="now theme" hidden>
+  <div class="hero">
+    <div id="hero-art" class="hero-art"></div>
+    <div class="hero-top">
+      <span id="now-status" class="hero-chip">Tocando na TV</span>
+      <button id="stop" class="hero-chip stop"><span class="key yellow" aria-hidden="true"></span>Parar</button>
+    </div>
+    <div class="hero-text">
+      <h1 id="now-title"></h1>
+      <div id="now-meta"></div>
     </div>
   </div>
-  <button id="stop" class="danger wide">Parar</button>
+  <div class="now-body">
+    <div>
+      <input id="seek" type="range" min="0" max="0" step="1" value="0" aria-label="Posição no filme">
+      <div class="time"><span id="now-pos">0:00</span><span id="now-left"></span></div>
+    </div>
+    <div class="transport">
+      <button id="back10" class="skip" aria-label="Voltar 10 segundos"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>10 s</span></button>
+      <button id="toggle" class="play" aria-label="Pausar"></button>
+      <button id="fwd10" class="skip" aria-label="Avançar 10 segundos"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg><span>10 s</span></button>
+    </div>
+    <div class="now-pills">
+      <button id="open-sub" class="now-pill"><span>Legenda</span><strong id="sub-label">Sem legenda</strong></button>
+      <button id="open-off" class="now-pill"><span>Atraso da legenda</span><strong id="off-label">0 s</strong></button>
+    </div>
+  </div>
 </section>
 
 <section class="library theme">
@@ -59,6 +65,24 @@
     </fieldset>
     <div id="sheet-actions" class="actions"></div>
     <button id="sheet-cancel" class="wide close">Fechar</button>
+  </div>
+</div>
+
+<div id="now-sheet" class="sheet theme" hidden>
+  <div class="sheet-body">
+    <h2>Legenda</h2>
+    <label class="field">Qual legenda
+      <select id="now-sub"></select>
+    </label>
+    <div class="offset">
+      <span>Atraso da legenda</span>
+      <div class="offset-row">
+        <button id="off-minus" aria-label="Adiantar a legenda meio segundo">−0,5 s</button>
+        <span id="off-value">0 s</span>
+        <button id="off-plus" aria-label="Atrasar a legenda meio segundo">+0,5 s</button>
+      </div>
+    </div>
+    <button id="now-sheet-close" class="wide close">Fechar</button>
   </div>
 </div>
 

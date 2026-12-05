@@ -1,6 +1,6 @@
 // Controle pelo celular.
 import { formatTime } from '/shared/cues.js';
-import { cardHtml, posterHtml, metaHtml } from '/shared/grid.js';
+import { cardHtml, posterHtml, metaHtml, formatDuration, esc } from '/shared/grid.js';
 
 const $ = id => document.getElementById(id);
 
@@ -53,9 +53,11 @@ function onState(next) {
   if (state.movieId) {
     $('now-title').textContent = state.title || '';
     offset = state.offset;
-    $('off-value').textContent = formatOffset(offset);
-    if (movieChanged) fillNowSubtitles();
-    else $('now-sub').value = state.subtitleId || '';
+    $('off-value').textContent = $('off-label').textContent = formatOffset(offset);
+    if (movieChanged) { renderHero(); fillNowSubtitles(); }
+    else { $('now-sub').value = state.subtitleId || ''; updateSubLabel(); }
+  } else {
+    closeNowSheet();
   }
   renderPosition();
   if (stopped) loadMovies(); // atualiza o "Continuar de…"
@@ -75,8 +77,32 @@ function renderPosition() {
   seek.max = String(Math.max(0, Math.floor(state.duration)));
   if (!dragging) seek.value = String(Math.floor(pos));
   $('now-pos').textContent = formatTime(dragging ? Number(seek.value) : pos);
-  $('now-dur').textContent = formatTime(state.duration);
-  $('toggle').textContent = state.paused ? '▶' : '⏸';
+  const shown = dragging ? Number(seek.value) : pos;
+  $('now-left').textContent = state.duration > 0 ? 'faltam ' + (formatDuration(state.duration - shown) || '1min') : '';
+  if (lastPaused !== state.paused) {
+    lastPaused = state.paused;
+    $('toggle').innerHTML = state.paused ? ICON_PLAY : ICON_PAUSE;
+    $('toggle').setAttribute('aria-label', state.paused ? 'Tocar' : 'Pausar');
+    $('now-status').textContent = state.paused ? 'Pausado na TV' : 'Tocando na TV';
+  }
+}
+
+const ICON_PLAY = '<svg width="40" height="40" viewBox="0 0 24 24" fill="#23282e" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>';
+const ICON_PAUSE = '<svg width="38" height="38" viewBox="0 0 24 24" fill="#23282e" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>';
+let lastPaused = null;
+
+/** Capa de fundo, ano e duração do filme que está tocando (da lista de filmes). */
+function renderHero() {
+  if (!state || !state.movieId) return;
+  const movie = movies.find(m => m.id === state.movieId);
+  $('hero-art').innerHTML = movie && movie.poster ? `<img src="${esc(movie.poster)}" alt="">` : '';
+  $('now-meta').innerHTML = movie ? metaHtml(movie) : '';
+}
+
+function updateSubLabel() {
+  const select = $('now-sub');
+  const opt = select.options[select.selectedIndex];
+  $('sub-label').textContent = opt ? opt.textContent : 'Sem legenda';
 }
 setInterval(renderPosition, 500);
 
@@ -110,6 +136,7 @@ async function fillNowSubtitles() {
     select.appendChild(opt);
   }
   select.value = state.subtitleId || '';
+  updateSubLabel();
 }
 
 // ---------- Tocando: botões ----------
@@ -120,12 +147,22 @@ $('fwd10').addEventListener('click', () => command({ type: 'seekBy', delta: 10 }
 $('stop').addEventListener('click', () => command({ type: 'stop', movieId: state && state.movieId }));
 function changeOffset(delta) {
   offset = Math.round((offset + delta) * 2) / 2;
-  $('off-value').textContent = formatOffset(offset);
+  $('off-value').textContent = $('off-label').textContent = formatOffset(offset);
   command({ type: 'setOffset', offset });
 }
 $('off-minus').addEventListener('click', () => changeOffset(-0.5));
 $('off-plus').addEventListener('click', () => changeOffset(0.5));
-$('now-sub').addEventListener('change', e => command({ type: 'setSubtitle', subtitleId: e.target.value || null }));
+$('now-sub').addEventListener('change', e => {
+  updateSubLabel();
+  command({ type: 'setSubtitle', subtitleId: e.target.value || null });
+});
+
+// Painel de legenda e atraso: os dois botões abrem o mesmo painel.
+function closeNowSheet() { $('now-sheet').hidden = true; }
+$('open-sub').addEventListener('click', () => { $('now-sheet').hidden = false; });
+$('open-off').addEventListener('click', () => { $('now-sheet').hidden = false; });
+$('now-sheet-close').addEventListener('click', closeNowSheet);
+$('now-sheet').addEventListener('click', e => { if (e.target === $('now-sheet')) closeNowSheet(); });
 
 const seek = $('seek');
 seek.addEventListener('input', () => {
@@ -159,6 +196,7 @@ function renderMovies() {
     ? 'Nenhum filme com esse nome.'
     : 'Nenhum filme encontrado. Confira se o pendrive está conectado e toque em ↻.';
   $('movies').innerHTML = shown.map(m => cardHtml(m, movies.indexOf(m))).join('');
+  renderHero(); // a capa do filme tocando pode ter chegado agora
 }
 
 $('movies').addEventListener('click', e => {
