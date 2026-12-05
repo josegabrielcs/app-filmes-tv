@@ -86,6 +86,21 @@ body {
 #movie-screen .sub-menu li button.active::after { content: 'atual'; float: right; font-size: 2.4vh; line-height: 3.84vh; opacity: .65; }
 #movie-screen .sub-menu li button:focus { outline: none; }
 #movie-screen .sub-menu li button:hover { outline: .5vh solid var(--focus); outline-offset: .3vh; }
+/* Painel de acertar o tempo: no topo, para não cobrir a legenda (embaixo) */
+.tune {
+  position: absolute; top: 4vh; left: 15vw; right: 15vw;
+  background: rgba(35, 40, 46, .92); color: var(--ink);
+  border-radius: 2vh; padding: 2.4vh 3.2vh; text-align: center;
+  box-shadow: inset 0 0 0 .3vh rgba(98, 160, 234, .25);
+}
+.tune-title { margin: 0 0 1vh; font: 600 2.8vh/1.2 var(--text); color: var(--mute); }
+.tune-text { margin: 0 0 2vh; font: 700 4.4vh/1.25 var(--text); white-space: pre-line; }
+.tune-text.value { font: 800 7vh/1 var(--display); font-variant-numeric: tabular-nums; }
+.tune-keys { display: flex; justify-content: center; flex-wrap: wrap; gap: 1.6vh; }
+.tune-keys .hint { align-self: center; font-size: 2.6vh; color: var(--mute); }
+/* Itens de ferramenta no quadro de legendas (acertar o tempo) */
+#movie-screen .sub-menu li.tool-first { margin-top: 2.4vh; padding-top: 2.4vh; border-top: .2vh solid var(--panel2); }
+#movie-screen .sub-menu li button.tool { color: var(--focus); }
 .toast {
   position: absolute; top: 4vh; right: 4vw;
   background: rgba(35, 40, 46, .92); color: var(--ink);

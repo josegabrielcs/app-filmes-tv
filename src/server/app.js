@@ -258,7 +258,7 @@ export async function createApp({ folders, progress, webRoot, posters = null, pr
       clients.delete(ws);
       if (tvs.delete(ws) && tvs.size === 0) {
         saveProgress(true);
-        state = { ...withTvConnected(state, false), paused: true };
+        state = { ...withTvConnected(state, false), paused: true, sync: null };
         broadcastState();
       }
     });

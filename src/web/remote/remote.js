@@ -54,6 +54,7 @@ function onState(next) {
     $('now-title').textContent = state.title || '';
     offset = state.offset;
     $('off-value').textContent = $('off-label').textContent = formatOffset(offset);
+    renderSync();
     if (movieChanged) { renderHero(); fillNowSubtitles(); }
     else { $('now-sub').value = state.subtitleId || ''; updateSubLabel(); }
   } else {
@@ -147,13 +148,28 @@ $('toggle').addEventListener('click', () => command({ type: 'toggle' }));
 $('back10').addEventListener('click', () => command({ type: 'seekBy', delta: -10 }));
 $('fwd10').addEventListener('click', () => command({ type: 'seekBy', delta: 10 }));
 $('stop').addEventListener('click', () => command({ type: 'stop', movieId: state && state.movieId }));
-function changeOffset(delta) {
-  offset = Math.round((offset + delta) * 2) / 2;
+function setOffset(value) {
+  offset = Math.round(value * 10) / 10 || 0; // décimos; || 0 evita "-0"
   $('off-value').textContent = $('off-label').textContent = formatOffset(offset);
   command({ type: 'setOffset', offset });
 }
-$('off-minus').addEventListener('click', () => changeOffset(-0.5));
-$('off-plus').addEventListener('click', () => changeOffset(0.5));
+for (const b of document.querySelectorAll('[data-off]')) {
+  b.addEventListener('click', () => setOffset(offset + Number(b.dataset.off)));
+}
+$('off-zero').addEventListener('click', () => setOffset(0));
+
+// Sincronizar pela fala: quem escolhe a fala e calcula o atraso é a TV (ela sabe o tempo exato do
+// vídeo); o celular mostra a fala que a TV mandou e avisa quando a pessoa ouviu.
+function renderSync() {
+  const sync = state && state.sync;
+  $('sync-box').hidden = !sync;
+  $('sync-start').hidden = !!sync || !state || !state.subtitleId;
+  if (sync) $('sync-text').textContent = '«' + sync.text + '»';
+}
+$('sync-start').addEventListener('click', () => command({ type: 'syncStart' }));
+$('sync-heard').addEventListener('click', () => command({ type: 'syncHeard' }));
+$('sync-next').addEventListener('click', () => command({ type: 'syncNext' }));
+$('sync-cancel').addEventListener('click', () => command({ type: 'syncCancel' }));
 $('now-sub').addEventListener('change', e => {
   updateSubLabel();
   command({ type: 'setSubtitle', subtitleId: e.target.value || null });

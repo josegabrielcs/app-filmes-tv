@@ -1,7 +1,7 @@
 // Tela da TV. ES2017 (sem ?. e ??): o navegador da TV é o Samsung Browser 3.0 (Chrome 94).
 // O navegador da TV fica com setas, OK e Voltar (docs/spike-results.md). A grade funciona com o
 // cursor e também com as teclas que chegam à página (docs/superpowers/specs/2026-12-05-navegacao-design.md).
-import { findCue, formatTime } from '/shared/cues.js';
+import { findCue, formatTime, nextSyncCue, syncOffset } from '/shared/cues.js';
 import { cardHtml, posterHtml, metaHtml, esc, formatDuration, lastWatchedIndex } from '/shared/grid.js';
 
 const KEY_RED = 403;    // lista: atualiza; popup: começar do início; filme: legendas
@@ -24,6 +24,7 @@ let ws = null;
 let movies = [];
 let current = null;   // { movieId, subtitleId, offset, cues, cuesUpTo, ready, pendingStart }
 let subtitleOptions = null;
+let tune = null;      // acertando o tempo da legenda: { kind: 'sync', cue } | { kind: 'fine', step }
 let cuesToken = 0;
 let cuesTimer = 0;
 const CUES_POLL_MS = 3000; // legenda embutida ainda saindo do arquivo: pede de novo
@@ -313,8 +314,14 @@ function handleCommand(cmd) {
       if (!current) return;
       current.offset = cmd.offset;
       renderSubtitle();
-      toast('Atraso da legenda: ' + (cmd.offset > 0 ? '+' : '') + String(cmd.offset).replace('.', ',') + ' s');
+      if (tune) renderTune(); // o painel já mostra o valor
+      else toast('Atraso da legenda: ' + formatOffset(cmd.offset));
       return;
+    // Sincronizar pela fala pelo celular (a TV calcula: ela sabe o tempo exato do vídeo).
+    case 'syncStart': return startSync();
+    case 'syncNext': if (tune && tune.kind === 'sync') syncNext(); return;
+    case 'syncHeard': if (tune && tune.kind === 'sync') syncHeard(); return;
+    case 'syncCancel': if (tune && tune.kind === 'sync') endTune(); return;
     case 'stop': return stopMovie();
   }
 }
@@ -333,6 +340,7 @@ function load(cmd) {
     return;
   }
   lastMovieId = cmd.movieId;
+  endTune(true);
   current = {
     movieId: cmd.movieId, subtitleId: null, offset: cmd.offset || 0, cues: [], cuesUpTo: Infinity,
     ready: false, pendingStart: cmd.startAt || 0,
@@ -369,6 +377,7 @@ video.addEventListener('loadedmetadata', () => {
 });
 
 function stopMovie() {
+  endTune(true);
   current = null;
   closeSubMenu();
   video.pause();
@@ -389,6 +398,7 @@ function sendStatus(ended) {
     position: ended ? duration : video.currentTime,
     duration,
     paused: video.paused,
+    sync: tune && tune.kind === 'sync' ? { text: tune.cue.text } : null,
   });
 }
 
@@ -433,6 +443,7 @@ video.addEventListener('timeupdate', () => { if (!$('paused-bar').hidden) update
 
 function setSubtitle(subtitleId) {
   if (!current) return;
+  if (tune && tune.kind === 'sync' && subtitleId !== current.subtitleId) endTune();
   current.subtitleId = subtitleId;
   current.cues = [];
   current.cuesUpTo = subtitleId ? -1 : Infinity; // -1: nada chegou ainda
@@ -473,9 +484,11 @@ async function fetchCues(token, movieId, subtitleId, failures) {
 
 let lastText = '';
 function renderSubtitle() {
-  const cue = current && current.cues.length ? findCue(current.cues, video.currentTime, current.offset) : null;
+  // Sincronizando pela fala: a legenda fora do tempo só atrapalharia.
+  const syncing = !!tune && tune.kind === 'sync';
+  const cue = current && current.cues.length && !syncing ? findCue(current.cues, video.currentTime, current.offset) : null;
   // Parte do filme que o servidor ainda não leu: avisa em vez de ficar sem nada.
-  const loading = !cue && !!current && !!current.subtitleId && video.currentTime - (current.offset || 0) > current.cuesUpTo;
+  const loading = !cue && !syncing && !!current && !!current.subtitleId && video.currentTime - (current.offset || 0) > current.cuesUpTo;
   const text = cue ? cue.text : loading ? 'Carregando a legenda…' : '';
   if (text !== lastText) {
     subtitleEl.textContent = text;
@@ -527,12 +540,17 @@ async function fillSubMenu(at) {
   if (!current || current.movieId !== movieId) return;
   if (!video.paused) return; // voltou a tocar (▶ do controle) antes de a lista chegar: desiste de abrir
   subChoices = [{ id: null, label: 'Sem legenda' }].concat(subtitleOptions);
+  // Com uma legenda escolhida: acertar o tempo dela (pela fala é o principal).
+  if (current.subtitleId) {
+    subChoices.push({ tool: 'sync', label: 'Acertar o tempo pela fala' }, { tool: 'fine', label: 'Ajuste fino do tempo' });
+  }
   subIndex = Math.max(0, subChoices.map(o => o.id).indexOf(current.subtitleId || null));
   const ul = $('sub-options');
   ul.textContent = '';
   subChoices.forEach((o, i) => {
     const li = document.createElement('li');
-    li.appendChild(button(o.label, '', () => {
+    if (o.tool && !subChoices[i - 1].tool) li.className = 'tool-first';
+    li.appendChild(button(o.label, o.tool ? 'tool' : '', () => {
       subIndex = i;
       confirmSubtitle();
     }));
@@ -548,7 +566,7 @@ async function fillSubMenu(at) {
 /** Destaque (.current) e a legenda em uso (.active). */
 function markSubtitle() {
   const bs = $('sub-options').querySelectorAll('button');
-  const active = subChoices.map(o => o.id).indexOf(current ? current.subtitleId || null : null);
+  const active = subChoices.map(o => (o.tool ? undefined : o.id)).indexOf(current ? current.subtitleId || null : null);
   for (let i = 0; i < bs.length; i++) {
     bs[i].classList.toggle('current', i === subIndex);
     bs[i].classList.toggle('active', i === active);
@@ -557,8 +575,16 @@ function markSubtitle() {
 
 /** Aplica a legenda destacada e fecha o quadro (o filme continua se estava tocando). */
 function confirmSubtitle() {
-  if (!subChoices[subIndex]) return;
-  const id = subChoices[subIndex].id;
+  const choice = subChoices[subIndex];
+  if (!choice) return;
+  if (choice.tool) {
+    // As ferramentas precisam do filme tocando: o quadro fecha e o filme continua.
+    subResume = true;
+    closeSubMenu(true);
+    if (choice.tool === 'sync') startSync(); else startFine();
+    return;
+  }
+  const id = choice.id;
   if (!current || id !== (current.subtitleId || null)) command({ type: 'setSubtitle', subtitleId: id });
   closeSubMenu(true);
 }
@@ -591,6 +617,139 @@ function closeSubMenu(resume) {
   if (resume && wasOpen && subResume && current) playVideo();
   subResume = false;
   if (current && !video.paused) armIdle();
+}
+
+// ---------- Acertar o tempo da legenda ----------
+// Pela fala (principal): a TV mostra uma fala e a pessoa aperta o verde quando ouvir o ator dizê-la;
+// o atraso sai do instante do toque. Ajuste fino: vermelho e verde movem a legenda em passos.
+
+const FINE_STEPS = [0.1, 0.5, 1, 5];
+
+function formatOffset(v) {
+  const n = Number(v) || 0;
+  return (n > 0 ? '+' : '') + String(n).replace('.', ',') + ' s';
+}
+
+function tuneReady() {
+  if (!current || !current.subtitleId) { toast('Escolha uma legenda primeiro.'); return false; }
+  if (!current.cues.length) { toast('A legenda ainda está carregando.'); return false; }
+  return true;
+}
+
+function startSync() {
+  if (!tuneReady()) return;
+  // Uma fala um pouco à frente do ponto atual (pelo atraso de agora), para dar tempo de ler.
+  const cue = nextSyncCue(current.cues, video.currentTime - (current.offset || 0) + 1);
+  if (!cue) { toast('Não há mais falas nesta legenda.'); return; }
+  tune = { kind: 'sync', cue };
+  if (video.paused) playVideo();
+  renderTune();
+  renderSubtitle();
+  sendStatus();
+}
+
+function syncNext() {
+  const cue = nextSyncCue(current.cues, tune.cue.start);
+  if (!cue) { toast('Não há mais falas nesta legenda.'); return; }
+  tune.cue = cue;
+  renderTune();
+  sendStatus();
+}
+
+function syncHeard() {
+  const offset = syncOffset(tune.cue, video.currentTime);
+  current.offset = offset;
+  command({ type: 'setOffset', offset });
+  endTune();
+  toast('Legenda acertada: ' + formatOffset(offset) + '. Se faltar pouco, use o ajuste fino.', 5000);
+}
+
+function startFine() {
+  if (!tuneReady()) return;
+  tune = { kind: 'fine', step: 0.5 };
+  if (video.paused) playVideo();
+  renderTune();
+}
+
+function fineMove(sign) {
+  const offset = Math.round(((current.offset || 0) + sign * tune.step) * 10) / 10;
+  current.offset = offset === 0 ? 0 : offset;
+  command({ type: 'setOffset', offset: current.offset });
+  renderSubtitle();
+  renderTune();
+}
+
+function fineStep() {
+  tune.step = FINE_STEPS[(FINE_STEPS.indexOf(tune.step) + 1) % FINE_STEPS.length];
+  renderTune();
+}
+
+/** Fecha o painel. `quiet`: o filme acabou ou trocou (não avisa ninguém). */
+function endTune(quiet) {
+  if (!tune) return;
+  const wasSync = tune.kind === 'sync';
+  tune = null;
+  $('tune').hidden = true;
+  if (quiet) return;
+  renderSubtitle();
+  if (wasSync) sendStatus();
+}
+
+function keyButton(color, label, onClick) {
+  const b = document.createElement('button');
+  b.className = 'pkey';
+  if (color) {
+    const dot = document.createElement('span');
+    dot.className = 'key ' + color;
+    b.appendChild(dot);
+  }
+  b.appendChild(document.createTextNode(label));
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function hint(text) {
+  const span = document.createElement('span');
+  span.className = 'hint';
+  span.textContent = text;
+  return span;
+}
+
+function renderTune() {
+  if (!tune) return;
+  const keys = $('tune-keys');
+  keys.textContent = '';
+  const text = $('tune-text');
+  if (tune.kind === 'sync') {
+    $('tune-title').textContent = 'Aperte o verde quando ouvir esta fala:';
+    text.className = 'tune-text';
+    text.textContent = '«' + tune.cue.text + '»';
+    keys.appendChild(keyButton('green', 'Ouvi agora', () => { if (tune) syncHeard(); }));
+    keys.appendChild(keyButton('red', 'Outra fala', () => { if (tune) syncNext(); }));
+    keys.appendChild(keyButton('yellow', 'Cancelar', () => endTune()));
+    keys.appendChild(hint('Já passou? Volte um pouco com ⏪'));
+  } else {
+    $('tune-title').textContent = 'Tempo da legenda';
+    text.className = 'tune-text value';
+    text.textContent = formatOffset(current ? current.offset : 0);
+    const step = String(tune.step).replace('.', ',') + ' s';
+    keys.appendChild(keyButton('red', 'Mais tarde', () => { if (tune) fineMove(1); }));
+    keys.appendChild(keyButton('green', 'Mais cedo', () => { if (tune) fineMove(-1); }));
+    keys.appendChild(keyButton('', 'Info: passo de ' + step, () => { if (tune) fineStep(); }));
+    keys.appendChild(keyButton('yellow', 'Pronto', () => endTune()));
+  }
+  $('tune').hidden = false;
+}
+
+/** Teclas com o painel aberto. */
+function tuneKey(k) {
+  if (k === KEY_YELLOW || k === KEY_STOP) return endTune();
+  if (tune.kind === 'sync') {
+    if (k === KEY_GREEN) syncHeard();
+    else if (k === KEY_RED) syncNext();
+  } else if (k === KEY_RED) fineMove(1);
+  else if (k === KEY_GREEN) fineMove(-1);
+  else if (k === KEY_INFO) fineStep();
 }
 
 /** Info no filme: mostra a faixa de baixo (nome e tempo) por 5 s. */
@@ -627,6 +786,7 @@ document.addEventListener('keydown', e => {
   }
   if (current) {
     if (subOpening && (k === KEY_GREEN || k === KEY_RED)) { e.preventDefault(); return; } // quadro abrindo
+    if (tune && [KEY_RED, KEY_GREEN, KEY_YELLOW, KEY_STOP, KEY_INFO].indexOf(k) >= 0) { e.preventDefault(); tuneKey(k); return; }
     if (k === KEY_RED) { e.preventDefault(); subtitleKey(); }
     else if (!$('sub-menu').hidden && k === KEY_GREEN) { e.preventDefault(); confirmSubtitle(); }
     else if (!$('sub-menu').hidden && (k === KEY_YELLOW || k === KEY_STOP)) { e.preventDefault(); closeSubMenu(true); }

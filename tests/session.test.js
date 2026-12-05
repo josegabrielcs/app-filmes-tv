@@ -11,7 +11,7 @@ function playing() {
 
 test('estado inicial', () => {
   assert.deepEqual(initialState(), {
-    movieId: null, title: null, position: 0, duration: 0, paused: true, subtitleId: null, offset: 0, tvConnected: false,
+    movieId: null, title: null, position: 0, duration: 0, paused: true, subtitleId: null, offset: 0, tvConnected: false, sync: null,
   });
 });
 
@@ -67,10 +67,12 @@ test('setSubtitle troca a legenda', () => {
 });
 
 test('setOffset arredonda para 0.5', () => {
-  const a = applyCommand(playing(), { type: 'setOffset', offset: 0.7 });
-  assert.equal(a.state.offset, 0.5);
-  assert.deepEqual(a.toTv, { type: 'offset', offset: 0.5 });
-  assert.equal(applyCommand(playing(), { type: 'setOffset', offset: -1.3 }).state.offset, -1.5);
+  const a = applyCommand(playing(), { type: 'setOffset', offset: 0.74 });
+  assert.equal(a.state.offset, 0.7);
+  assert.deepEqual(a.toTv, { type: 'offset', offset: 0.7 });
+  assert.equal(applyCommand(playing(), { type: 'setOffset', offset: -1.25 }).state.offset, -1.3);
+  assert.equal(applyCommand(playing(), { type: 'setOffset', offset: 0.1 + 0.2 }).state.offset, 0.3);
+  assert.equal(applyCommand(playing(), { type: 'setOffset', offset: 5000 }).state.offset, 600);
 });
 
 test('stop limpa o filme', () => {
@@ -131,4 +133,19 @@ test('stop de outro filme é ignorado', () => {
   assert.equal(r.state.movieId, 'm1');
   assert.equal(r.toTv, null);
   assert.equal(applyCommand(playing(), { type: 'stop', movieId: 'm1' }).state.movieId, null);
+});
+
+test('sincronização pela fala: comandos vão para a TV e o status traz a fala esperada', () => {
+  for (const type of ['syncStart', 'syncNext', 'syncHeard', 'syncCancel']) {
+    const r = applyCommand(playing(), { type });
+    assert.deepEqual(r.toTv, { type });
+  }
+  assert.equal(applyCommand(initialState(), { type: 'syncStart' }).toTv, null); // sem filme
+  let s = applyStatus(playing(), { sync: { text: 'Olá' } });
+  assert.deepEqual(s.sync, { text: 'Olá' });
+  assert.deepEqual(applyStatus(s, { position: 10 }).sync, { text: 'Olá' }, 'status sem sync mantém');
+  assert.equal(applyStatus(s, { sync: null }).sync, null);
+  assert.deepEqual(applyStatus(s, { sync: 42 }).sync, { text: 'Olá' }, 'valor inválido é ignorado');
+  s = applyCommand(s, { type: 'stop' }).state;
+  assert.equal(s.sync, null);
 });

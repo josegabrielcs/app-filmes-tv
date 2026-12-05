@@ -1,8 +1,11 @@
-/** @typedef {{ movieId: string|null, title: string|null, position: number, duration: number, paused: boolean, subtitleId: string|null, offset: number, tvConnected: boolean }} SessionState */
+/**
+ * `sync`: sincronização pela fala em andamento na TV ({ text } da fala esperada), ou null.
+ * @typedef {{ movieId: string|null, title: string|null, position: number, duration: number, paused: boolean, subtitleId: string|null, offset: number, tvConnected: boolean, sync: { text: string }|null }} SessionState
+ */
 
 /** @returns {SessionState} */
 export function initialState() {
-  return { movieId: null, title: null, position: 0, duration: 0, paused: true, subtitleId: null, offset: 0, tvConnected: false };
+  return { movieId: null, title: null, position: 0, duration: 0, paused: true, subtitleId: null, offset: 0, tvConnected: false, sync: null };
 }
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
@@ -32,7 +35,7 @@ export function applyCommand(state, cmd) {
     const startAt = isNum(cmd.startAt) ? Math.max(0, cmd.startAt) : 0;
     return {
       state: { ...state, movieId: cmd.movieId, title: typeof cmd.title === 'string' ? cmd.title : null,
-        position: startAt, duration: 0, paused: false, subtitleId, offset },
+        position: startAt, duration: 0, paused: false, subtitleId, offset, sync: null },
       toTv: { type: 'load', movieId: cmd.movieId, subtitleId, offset, startAt },
     };
   }
@@ -57,6 +60,12 @@ export function applyCommand(state, cmd) {
       const offset = roundOffset(cmd.offset);
       return { state: { ...state, offset }, toTv: { type: 'offset', offset } };
     }
+    // Sincronização pela fala pedida pelo celular: quem calcula é a TV, que sabe o tempo exato do vídeo.
+    case 'syncStart':
+    case 'syncNext':
+    case 'syncHeard':
+    case 'syncCancel':
+      return { state, toTv: { type: cmd.type } };
     case 'stop':
       if (cmd.movieId && cmd.movieId !== state.movieId) return none; // stop atrasado de outro filme
       return { state: { ...initialState(), tvConnected: state.tvConnected }, toTv: { type: 'stop' } };
@@ -65,17 +74,27 @@ export function applyCommand(state, cmd) {
   }
 }
 
+const MAX_OFFSET = 600; // 10 min para cada lado
+
 function roundOffset(offset) {
-  // Math.round arredonda -1.25 para -1; o atraso é simétrico, então arredonda o valor absoluto.
-  const r = Math.sign(offset) * Math.round(Math.abs(offset) * 2) / 2;
+  // Décimos de segundo. Math.round arredonda -1.25 para -1; o atraso é simétrico, então arredonda o valor absoluto.
+  const clamped = Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, offset));
+  const r = Math.sign(clamped) * Math.round(Math.abs(clamped) * 10) / 10;
   return r === 0 ? 0 : r;
 }
 
+function syncOf(v) {
+  if (v === null) return null;
+  return v && typeof v === 'object' && typeof v.text === 'string' ? { text: v.text.slice(0, 500) } : undefined;
+}
+
 /** O que a TV relata vira a verdade. */
-export function applyStatus(state, { position, duration, paused } = {}) {
+export function applyStatus(state, { position, duration, paused, sync } = {}) {
   if (!state.movieId) return state;
+  const s = syncOf(sync);
   return {
     ...state,
+    sync: s === undefined ? state.sync : s,
     position: isNum(position) ? Math.max(0, position) : state.position,
     duration: isNum(duration) && duration > 0 ? duration : state.duration,
     paused: typeof paused === 'boolean' ? paused : state.paused,

@@ -32,3 +32,39 @@ export function formatTime(seconds) {
   const sec = s % 60;
   return h > 0 ? h + ':' + pad(m) + ':' + pad(sec) : m + ':' + pad(sec);
 }
+
+// ---------- Sincronizar pela fala ----------
+
+// Entre ouvir a fala e o toque chegar: reação da pessoa e atraso do controle. Calibrar no uso.
+export const SYNC_REACTION = 0.3;
+const SYNC_GAP = 1; // silêncio antes da fala, para o começo dela ficar claro
+const NOT_SPEECH = /^[\s♪♫#*\-–—.…]*$|^[[(][^\])]*[\])]$/; // só música/símbolos, ou "[risos]", "(música)"
+
+function speech(cue) {
+  const text = cue.text.replace(/\n/g, ' ').trim();
+  return !NOT_SPEECH.test(text) && text.split(/\s+/).length >= 2;
+}
+
+/**
+ * A próxima fala boa para sincronizar que começa depois de `after` (tempo da legenda): com pelo
+ * menos duas palavras, que não seja música ou efeito, e depois de 1 s sem fala. Sem nenhuma assim,
+ * qualquer fala com palavras. null se a legenda acabou.
+ */
+export function nextSyncCue(cues, after) {
+  let fallback = null;
+  for (let i = 0; i < cues.length; i++) {
+    const c = cues[i];
+    if (c.start <= after || !speech(c)) continue;
+    const prev = cues[i - 1];
+    if (!prev || c.start - prev.end >= SYNC_GAP) return c;
+    if (!fallback) fallback = c;
+  }
+  return fallback;
+}
+
+/** O atraso que faz a fala `cue` aparecer no instante `heardAt` do vídeo (em décimos de segundo). */
+export function syncOffset(cue, heardAt, reaction) {
+  const r = reaction === undefined ? SYNC_REACTION : reaction;
+  const v = Math.round((heardAt - r - cue.start) * 10) / 10;
+  return v === 0 ? 0 : v;
+}
