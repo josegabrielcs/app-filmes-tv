@@ -123,3 +123,12 @@ legend { color: #bbb; padding: 0 4px; }
 .actions button { min-height: 56px; font: 700 20px/1.1 var(--text); text-align: left; padding: 10px 16px; border: 2px solid var(--ink); background: none; color: var(--ink); }
 .actions button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 #sheet-cancel { font: 700 18px/1.1 var(--text); color: var(--mute); background: none; border-color: transparent; }
+
+/* ---------- Endereço para a TV ---------- */
+.addr-body h2 { margin-bottom: 14px; }
+.addr-label { margin: 0 0 4px; color: var(--mute); }
+.addr-big { margin: 0; font: 800 40px/1.05 var(--display); color: var(--ink); word-break: break-all; }
+.addr-small { margin: 8px 0 0; color: var(--mute); font-size: 15px; }
+.addr-qr { display: flex; gap: 14px; align-items: center; margin: 18px 0; }
+.addr-qr img { flex: none; border-radius: 8px; background: #fff; }
+.addr-qr .addr-small { margin: 0; }

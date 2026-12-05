@@ -43,3 +43,5 @@ notify "Ligado.
 TV: http://$ip:$port/tv
 Celular: http://$ip:$port/
 Clique no ícone de novo para desligar."
+# A notificação some rápido: abre também a página com o endereço grande (e o QR do celular).
+xdg-open "http://localhost:$port/endereco.html" >/dev/null 2>&1 &

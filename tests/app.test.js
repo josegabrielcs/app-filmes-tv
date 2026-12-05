@@ -74,6 +74,17 @@ test('lista filmes com progresso', async () => {
   } finally { await t.close(); }
 });
 
+test('endereço para a TV e QR do celular', async () => {
+  const t = await setup();
+  try {
+    const info = await (await fetch(t.base + '/api/address')).json();
+    assert.ok(info.tv.endsWith(':' + new URL(t.base).port + '/tv'));
+    const qr = await fetch(t.base + '/api/address/qr.svg');
+    assert.equal(qr.headers.get('content-type'), 'image/svg+xml');
+    assert.match(await qr.text(), /^<svg/);
+  } finally { await t.close(); }
+});
+
 test('rescan acha filme novo', async () => {
   const t = await setup();
   try {

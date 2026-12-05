@@ -44,6 +44,7 @@
 <section class="library theme">
   <div class="list-head">
     <input id="search" type="search" placeholder="Buscar filme" autocomplete="off">
+    <button id="open-addr" aria-label="Endereço para a TV"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button>
     <button id="refresh" aria-label="Atualizar lista">↻</button>
   </div>
   <p id="empty" class="empty" hidden></p>
@@ -100,6 +101,23 @@
   </div>
 </div>
 
+<!-- Endereço para digitar na TV (e QR para abrir o controle em outro celular) -->
+<div id="addr-sheet" class="sheet theme" hidden>
+  <div class="sheet-body addr-body">
+    <h2>Endereço para a TV</h2>
+    <p class="addr-label">Na TV, digite no navegador:</p>
+    <p id="addr-tv" class="addr-big">…</p>
+    <p id="addr-others" class="addr-small" hidden></p>
+    <p class="addr-small">Se a TV pedir, comece com <b>http://</b></p>
+    <div class="addr-qr">
+      <img src="/api/address/qr.svg" alt="QR code para abrir o controle em outro celular" width="180" height="180">
+      <p class="addr-small">Para abrir o controle em outro celular, aponte a câmera.</p>
+    </div>
+    <button id="addr-close" class="wide close">Fechar</button>
+  </div>
+</div>
+
+<script src="/endereco.js"></script>
 <script type="module" src="/remote.js"></script>
 </body>
 </html>

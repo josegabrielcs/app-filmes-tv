@@ -5,6 +5,7 @@ import { WebSocketServer } from 'ws';
 import { scanLibrary } from './library.js';
 import { listSubtitles, getCues } from './subtitles/index.js';
 import { createPrefetcher } from './subtitles/prefetch.js';
+import { addressInfo, qrSvg } from './address.js';
 import { initialState, applyCommand, applyStatus, withTvConnected, loadCommandFor } from './session.js';
 
 const VIDEO_MIME = {
@@ -283,6 +284,14 @@ export async function createApp({ folders, progress, webRoot, posters = null, pr
     const parts = url.pathname.split('/').filter(Boolean);
 
     if (parts[0] === 'api') {
+      // Endereço para digitar na TV e QR para abrir o controle no celular (página /endereco.html).
+      if (req.method === 'GET' && parts[1] === 'address' && parts.length === 2) {
+        return sendJson(res, 200, addressInfo(req.socket.localPort));
+      }
+      if (req.method === 'GET' && parts[1] === 'address' && parts.length === 3 && parts[2] === 'qr.svg') {
+        res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' });
+        return res.end(qrSvg(addressInfo(req.socket.localPort).phone));
+      }
       if (req.method === 'GET' && parts.length === 2 && parts[1] === 'movies') {
         if (Date.now() - lastScan > RESCAN_AFTER_MS) await rescan();
         return sendJson(res, 200, movies.map(movieJson));

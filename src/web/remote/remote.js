@@ -313,6 +313,17 @@ function closeSheet() {
   if (reloadWhenClosed) loadMovies();
 }
 $('sheet-cancel').addEventListener('click', closeSheet);
+
+// Endereço para a TV: a qualquer hora, pelo botão ao lado da busca.
+function closeAddr() { $('addr-sheet').hidden = true; }
+$('open-addr').addEventListener('click', () => {
+  $('addr-sheet').hidden = false;
+  window.fillAddress('addr-');
+  const img = $('addr-sheet').querySelector('img');
+  img.src = '/api/address/qr.svg?' + Date.now(); // a internet pode ter mudado
+});
+$('addr-close').addEventListener('click', closeAddr);
+$('addr-sheet').addEventListener('click', e => { if (e.target === $('addr-sheet')) closeAddr(); });
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
 
 loadMovies();
