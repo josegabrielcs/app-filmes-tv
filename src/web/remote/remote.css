@@ -148,6 +148,8 @@ legend { color: #bbb; padding: 0 4px; }
 .actions { display: grid; gap: 10px; margin-bottom: 10px; }
 .actions button { min-height: 56px; font: 700 20px/1.1 var(--text); text-align: left; padding: 10px 16px; border: 2px solid var(--ink); background: none; color: var(--ink); }
 .actions button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.actions button:disabled { opacity: .4; cursor: default; }
+.no-tv { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: rgba(245, 196, 0, .15); color: var(--ink); font: 500 17px/1.3 var(--text); }
 #sheet-cancel { font: 700 18px/1.1 var(--text); color: var(--mute); background: none; border-color: transparent; }
 
 /* ---------- Endereço para a TV ---------- */

@@ -49,6 +49,7 @@ function onState(next) {
   state = next;
   stateAt = Date.now();
   renderTvStatus();
+  renderSheetTv();
   $('now').hidden = !state.movieId;
   // Filme na TV: a tela é só o controle dele (sem a lista nem a busca embaixo).
   document.body.classList.toggle('playing', !!state.movieId);
@@ -294,6 +295,7 @@ async function openSheet(movie) {
   }
 
   const play = startAt => {
+    if (!state || !state.tvConnected) return; // sem TV, não abre o filme
     const checked = subsEl.querySelector('input:checked');
     const subtitleId = checked && checked.value ? checked.value : null;
     const offset = movie.progress ? movie.progress.offset || 0 : 0;
@@ -315,6 +317,14 @@ async function openSheet(movie) {
   } else {
     add('Assistir', 'primary', () => play(0));
   }
+  renderSheetTv();
+}
+
+/** Sem TV conectada, os botões de assistir ficam apagados, com o aviso. */
+function renderSheetTv() {
+  const on = !!(state && state.tvConnected);
+  $('sheet-no-tv').hidden = on;
+  for (const b of $('sheet-actions').querySelectorAll('button')) b.disabled = !on;
 }
 
 function closeSheet() {
