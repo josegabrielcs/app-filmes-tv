@@ -30,7 +30,7 @@ Fatos que limitam as opções:
 
 | Ideia | Esforço | Observação |
 |---|---|---|
-| Capas e sinopses (TMDB) | baixo a médio | **Em design agora.** |
+| Capas e sinopses (TMDB) | baixo a médio | **Feito em 2026-12-04** (capas, ano e duração; sem sinopse, por escolha). |
 | Seções "Continuar assistindo" e "Assistidos" | baixo | Usa a posição que o app já guarda. |
 | Ligar sozinho ao conectar o pendrive | baixo | Hoje liga pelo ícone. |
 | Séries: temporadas e "próximo episódio" | médio | Só vale se forem assistidas séries. |

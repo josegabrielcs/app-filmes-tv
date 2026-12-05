@@ -1,6 +1,6 @@
 # Filmes na TV
 
-Um player leve para assistir, na TV Samsung, os filmes que estão no notebook Linux. O notebook serve uma página para a TV e outra para o celular, que funciona como controle. O app lembra onde cada filme parou, a legenda escolhida e o atraso dela.
+Um player leve para assistir, na TV Samsung, os filmes que estão no notebook Linux. O notebook serve uma página para a TV e outra para o celular, que funciona como controle. Os filmes aparecem numa grade de capas, com ano e duração. O app lembra onde cada filme parou, a legenda escolhida e o atraso dela.
 
 - **TV:** `http://<ip-do-notebook>:8080/tv`
 - **Celular:** `http://<ip-do-notebook>:8080/`
@@ -47,7 +47,22 @@ Edite o `config.json` com as pastas onde ficam os filmes. Subpastas entram tamb�
 }
 ```
 
-O progresso fica em `~/.local/share/filmes-tv/progress.json`. Para guardar em outro lugar, use a opção `"dataFile"`.
+O progresso fica em `~/.local/share/filmes-tv/progress.json`. Para guardar em outro lugar, use a opção `"dataFile"`. As capas e as durações ficam na mesma pasta (`metadata.json` e `posters/`).
+
+#### Capas dos filmes (opcional)
+
+As capas vêm do [TMDB](https://www.themoviedb.org), de graça. Sem a chave, o app mostra capas desenhadas com o nome e o ano.
+
+1. Crie uma conta em themoviedb.org e, em **Configurações → API**, peça uma chave de uso pessoal.
+2. Copie a "Chave da API" e coloque no `config.json`, sem esquecer a vírgula na linha anterior:
+
+   ```json
+   "tmdbKey": "SUA_CHAVE"
+   ```
+
+3. Reinicie o app. As capas são buscadas em segundo plano, uma vez por filme, reduzidas e guardadas no notebook; a TV só baixa as imagens pequenas.
+
+A capa é a principal do filme, no idioma original. O nome mostrado é o do arquivo, limpo (sem `1080p`, `BluRay` etc.). Se a capa vier errada, renomeie o arquivo com o ano, por exemplo `Duna (2021).mkv`, e clique em **Atualizar lista**.
 
 ### 3. Rodar
 
@@ -110,7 +125,7 @@ e rode `sudo systemctl restart systemd-logind` (isso encerra a sessão gráfica;
 
 1. Abra o navegador da TV e acesse `http://<ip-do-notebook>:8080/tv`.
 2. Salve como favorito, para abrir direto da próxima vez.
-3. Escolha o filme com o cursor do controle (setas) e o OK.
+3. Escolha o filme na grade de capas com o cursor do controle (setas) e o OK. Abre um quadro com **Assistir** (ou **Continuar de…** e **Começar do início**) e **Fechar**; o **amarelo** também fecha. A barrinha azul na capa mostra quanto do filme já foi visto.
 
 **Tela cheia:** o navegador só liga a tela cheia depois de um clique ou tecla na própria TV, por isso o filme iniciado pelo celular pode começar sem ela. Aperte o **azul** do controle, na lista ou no filme, para ligar ou desligar a tela cheia. Ligada na lista, ela continua ligada nos filmes iniciados pelo celular.
 
@@ -131,7 +146,7 @@ O navegador da TV não deixa a página usar as setas, o OK e o Voltar, por isso 
 1. Leia o QR code do terminal (ou acesse `http://<ip-do-notebook>:8080/`).
 2. No menu do navegador, use **"Adicionar à tela inicial"** para abrir como um app.
 
-No celular dá para escolher o filme e a legenda, pausar, avançar e voltar 10 s, arrastar a barra de progresso, ajustar o atraso da legenda em passos de 0,5 s e parar o filme.
+No celular a lista é a mesma grade de capas, com busca pelo nome. Dá para escolher o filme e a legenda, pausar, avançar e voltar 10 s, arrastar a barra de progresso, ajustar o atraso da legenda em passos de 0,5 s e parar o filme.
 
 ## Desenvolvimento
 
@@ -139,6 +154,7 @@ No celular dá para escolher o filme e a legenda, pausar, avançar e voltar 10 s
 npm test
 ```
 
-- `src/server/`: servidor (biblioteca, legendas, progresso, sessão, HTTP + WebSocket).
+- `src/server/`: servidor (biblioteca, nomes limpos, capas e durações, legendas, progresso, sessão, HTTP + WebSocket).
 - `src/web/tv/`, `src/web/remote/`: páginas da TV e do celular, sem framework e sem build.
+- `src/web/shared/`: visual e grade de capas usados pelas duas (`theme.css`, `grid.js`) e as fontes Big Shoulders (licença OFL).
 - `docs/`: design, plano de implementação e resultados do teste na TV.
