@@ -114,7 +114,6 @@ function openMovie(movie) {
   $('box').innerHTML = posterHtml(movie) + '<div><h2>' + esc(movie.title) + '</h2>' + metaHtml(movie) +
     '<div class="acts">' + acts + '<button class="close" data-act="close"><span class="key yellow"></span>Fechar</button></div></div>';
   $('dlg').hidden = false;
-  $('box').querySelector('button').focus();
 }
 
 function closeMovie() {

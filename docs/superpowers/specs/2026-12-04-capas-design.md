@@ -35,7 +35,7 @@ Protótipo de referência (visual final): https://claude.ai/artifact/JAVioRib3zk
 **3. Capa pelo TMDB** (`src/server/posters.js`, novo)
 - Precisa de uma chave da API do TMDB em `config.json` (`"tmdbKey"`). **Sem a chave, o app funciona normalmente**, só que todas as capas são desenhadas.
 - Busca `search/movie` com o nome limpo e o ano (`language=pt-BR`) e usa o primeiro resultado. Se nada vier com o ano, tenta uma vez sem ele.
-- Capa: prefere um pôster em português (`movie/{id}/images`, pt-BR antes de pt-PT). Se não houver, usa o pôster padrão da busca e, por último, um pôster sem idioma (esses costumam vir sem o título escrito).
+- Capa: a **capa principal do filme, no idioma original** (`movie/{id}?language=<original_language>`), seja inglês, coreano, italiano etc. Sem ela, usa o pôster da busca. *(Decisão do usuário no teste: antes era o pôster em português.)* Capas feitas por uma regra anterior são refeitas sozinhas, e o arquivo antigo é apagado.
 - Baixa no tamanho `w342` e reduz com o **ffmpeg** para 300 px de largura em JPEG (cerca de 20 a 30 KB).
 - **Tudo é feito uma vez e guardado em disco**, em `~/.local/share/filmes-tv/` (onde já fica o `progress.json`):
   - `posters/<chave>.jpg` com as imagens;

@@ -6,13 +6,15 @@ import path from 'node:path';
 import { probeDuration } from './media-info.js';
 
 /**
- * @typedef {{ status: 'ok'|'nao-achado'|'erro'|'sem-chave', duration: number|null, tmdbId?: number, poster?: string, at: number }} MetaEntry
+ * @typedef {{ status: 'ok'|'nao-achado'|'erro'|'sem-chave', duration: number|null, tmdbId?: number, poster?: string, rule?: number, at: number }} MetaEntry
  * @typedef {{ title: string, year: number|null, path: string }} MovieRef
  */
 
 const TMDB_API = 'https://api.themoviedb.org/3';
 const TMDB_IMAGES = 'https://image.tmdb.org/t/p/w342';
 const RETRY_AFTER_MS = 10 * 60 * 1000;
+// Sobe quando muda a regra de escolha da capa: capas antigas são refeitas.
+const POSTER_RULE = 2;
 const TIMEOUT_MS = 15000;
 
 const sha16 = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);
@@ -110,7 +112,7 @@ export class PosterService {
     if (e.status === 'erro') return this.now() - e.at > RETRY_AFTER_MS;
     // Filmes vistos antes de existir a chave: buscam assim que ela for configurada.
     if (e.status === 'sem-chave') return Boolean(this.tmdbKey);
-    if (e.status === 'ok') return !e.poster || !fs.existsSync(path.join(this.postersDir, e.poster));
+    if (e.status === 'ok') return e.rule !== POSTER_RULE || !e.poster || !fs.existsSync(path.join(this.postersDir, e.poster));
     return false;
   }
 
@@ -167,11 +169,13 @@ export class PosterService {
       if (!results.length) return save({ status: 'nao-achado' });
 
       const found = results[0];
-      const images = await this.#tmdb(`/movie/${found.id}/images`, { include_image_language: 'pt,en,null' });
-      const posters = Array.isArray(images.posters) ? images.posters : [];
-      const pt = posters.find(p => p.iso_639_1 === 'pt' && p.iso_3166_1 === 'BR') || posters.find(p => p.iso_639_1 === 'pt');
-      // Depois do português, o pôster padrão da busca; o "sem idioma" costuma vir sem o título escrito.
-      const chosen = pt?.file_path || found.poster_path || posters.find(p => p.iso_639_1 === null)?.file_path;
+      // Capa principal: a do idioma original do filme (inglês, coreano...), não a traduzida.
+      let chosen = null;
+      if (found.original_language) {
+        const details = await this.#tmdb(`/movie/${found.id}`, { language: found.original_language });
+        chosen = details.poster_path || null;
+      }
+      chosen = chosen || found.poster_path;
       if (!chosen) return save({ status: 'nao-achado', tmdbId: found.id });
 
       const res = await this.fetch(TMDB_IMAGES + chosen, { signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -180,7 +184,10 @@ export class PosterService {
       const poster = sha16(key + chosen) + '.jpg';
       await fsp.mkdir(this.postersDir, { recursive: true });
       await this.resize(buffer, path.join(this.postersDir, poster));
-      await save({ status: 'ok', tmdbId: found.id, poster });
+      const old = this.store.get(key);
+      await save({ status: 'ok', tmdbId: found.id, poster, rule: POSTER_RULE });
+      // Capa trocada (regra nova): apaga o arquivo antigo para não acumular.
+      if (old && old.poster && old.poster !== poster) await fsp.rm(path.join(this.postersDir, old.poster), { force: true }).catch(() => {});
       this.onChange();
     } catch (err) {
       this.log('Capas: não consegui buscar', movie.title + ':', this.#safe(err));

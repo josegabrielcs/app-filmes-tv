@@ -25,19 +25,16 @@ function fakeFetch(route) {
   return f;
 }
 
-/** TMDB de mentira: busca acha o id 10 (com ou sem ano), imagens com um pôster pt-BR. */
-function happyRoutes({ findWithYear = true, findAny = true, posters } = {}) {
+/** TMDB de mentira: busca acha o id 10 (filme coreano), e os detalhes no idioma original trazem a capa principal. */
+function happyRoutes({ findWithYear = true, findAny = true, original = 'ko', mainPoster = '/principal-coreano.jpg' } = {}) {
   return url => {
     if (url.pathname === '/3/search/movie') {
       const found = url.searchParams.has('year') ? findWithYear : findAny;
-      return json({ results: found ? [{ id: 10, poster_path: '/padrao.jpg' }] : [] });
+      return json({ results: found ? [{ id: 10, poster_path: '/traduzido-pt.jpg', original_language: original }] : [] });
     }
-    if (url.pathname === '/3/movie/10/images') {
-      return json({ posters: posters ?? [
-        { file_path: '/ingles.jpg', iso_639_1: 'en', iso_3166_1: 'US' },
-        { file_path: '/portugal.jpg', iso_639_1: 'pt', iso_3166_1: 'PT' },
-        { file_path: '/brasil.jpg', iso_639_1: 'pt', iso_3166_1: 'BR' },
-      ] });
+    if (url.pathname === '/3/movie/10') {
+      assert.equal(url.searchParams.get('language'), original);
+      return json({ id: 10, poster_path: mainPoster });
     }
     if (url.hostname === 'image.tmdb.org') return image();
     return json({}, 404);
@@ -100,7 +97,7 @@ test('chave configurada depois: busca os filmes vistos sem chave', async () => {
   assert.ok(comChave.info(m).poster);
 });
 
-test('caminho feliz: prefere o pôster pt-BR e reduz a imagem', async () => {
+test('caminho feliz: usa a capa principal (idioma original) e reduz a imagem', async () => {
   const f = fakeFetch(happyRoutes());
   const t = await setup({ fetch: f });
   const m = movie('The Invite');
@@ -112,7 +109,7 @@ test('caminho feliz: prefere o pôster pt-BR e reduz a imagem', async () => {
   assert.equal(search.searchParams.get('language'), 'pt-BR');
   assert.equal(search.searchParams.get('api_key'), KEY);
   const img = f.calls.find(c => c.url.hostname === 'image.tmdb.org').url;
-  assert.equal(img.pathname, '/t/p/w342/brasil.jpg');
+  assert.equal(img.pathname, '/t/p/w342/principal-coreano.jpg');
   const info = t.service.info(m);
   assert.equal(info.duration, 5940);
   assert.match(info.poster, /^[0-9a-f]{16}\.jpg$/);
@@ -121,15 +118,26 @@ test('caminho feliz: prefere o pôster pt-BR e reduz a imagem', async () => {
   assert.equal(t.changes(), 1);
 });
 
-test('sem pôster em português usa o padrão da busca, não o sem idioma', async () => {
-  const f = fakeFetch(happyRoutes({ posters: [
-    { file_path: '/sem-texto.jpg', iso_639_1: null },
-    { file_path: '/ingles.jpg', iso_639_1: 'en' },
-  ] }));
+test('sem capa no idioma original, usa a da busca', async () => {
+  const f = fakeFetch(happyRoutes({ mainPoster: null }));
   const t = await setup({ fetch: f });
   t.service.enqueue([movie('X')]);
   await t.service.idle();
-  assert.equal(f.calls.find(c => c.url.hostname === 'image.tmdb.org').url.pathname, '/t/p/w342/padrao.jpg');
+  assert.equal(f.calls.find(c => c.url.hostname === 'image.tmdb.org').url.pathname, '/t/p/w342/traduzido-pt.jpg');
+});
+
+test('capas feitas pela regra antiga são refeitas', async () => {
+  const f = fakeFetch(happyRoutes());
+  const t = await setup({ fetch: f });
+  const m = movie('X');
+  await fs.mkdir(t.postersDir, { recursive: true });
+  await fs.writeFile(path.join(t.postersDir, '0123456789abcdef.jpg'), 'antiga');
+  t.store.set(metaKey('X', 2026), { status: 'ok', duration: 5940, tmdbId: 10, poster: '0123456789abcdef.jpg', at: 1 });
+  t.service.enqueue([m]);
+  await t.service.idle();
+  assert.equal(f.count('/search/movie'), 1);
+  assert.notEqual(t.service.info(m).poster, '0123456789abcdef.jpg');
+  assert.deepEqual(await fs.readdir(t.postersDir), [t.service.info(m).poster], 'apaga a capa antiga');
 });
 
 test('token v4 (longo) vai no cabeçalho, não na URL', async () => {
