@@ -60,14 +60,14 @@ select, input[type=search] {
 .hero.no-art::after { display: none; }
 .hero.no-art .hero-text { top: 72px; bottom: 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
 .hero.no-art .meta { justify-content: center; margin-top: 10px; }
-.now-body { padding: 16px 20px 0; display: grid; gap: 22px; }
+.now-body { padding: 14px 20px 0; display: grid; gap: 18px; }
 .time { display: flex; justify-content: space-between; color: var(--mute); font-size: 17px; font-variant-numeric: tabular-nums; }
 #now-pos { color: var(--ink); }
 #seek { width: 100%; height: 40px; margin: 0; accent-color: var(--focus); }
 .transport { display: flex; justify-content: space-between; align-items: center; padding: 0 8px; }
 .transport button { border: 0; background: none; min-width: 0; padding: 0; }
 .transport .skip { width: 64px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--ink); font: 700 15px/1.2 var(--text); }
-.transport .play { width: 104px; height: 104px; border-radius: 50%; background: var(--focus); display: flex; align-items: center; justify-content: center; }
+.transport .play { width: 88px; height: 88px; border-radius: 50%; background: var(--focus); display: flex; align-items: center; justify-content: center; }
 .transport .play:active { background: #4d8fdc; }
 .now-pills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .now-pill { text-align: left; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--panel2); background: var(--panel); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -94,7 +94,13 @@ select, input[type=search] {
 
 /* ---------- Lista ---------- */
 /* Filme tocando: só o controle dele; embaixo fica só o estado da TV (sem a lista e a busca) */
-body.playing { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+body.playing { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
+body.playing .now { margin-bottom: 0; }
+/* A capa ocupa o que sobra da tela: tudo (até a legenda) cabe sem rolar.
+   366px = barra de tempo, botões, legenda e a faixa da TV embaixo. */
+body.playing .hero { height: clamp(170px, calc(100vh - 366px - env(safe-area-inset-bottom)), 400px);
+  height: clamp(170px, calc(100dvh - 366px - env(safe-area-inset-bottom)), 400px); }
+body.playing .hero.no-art { height: clamp(170px, calc(100dvh - 366px - env(safe-area-inset-bottom)), 260px); }
 body.playing .library, body.playing .dock-row { display: none; }
 .lib-title { margin: 4px 0 16px; font: 800 40px/1 var(--display); color: var(--ink); }
 
