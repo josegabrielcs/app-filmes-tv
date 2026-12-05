@@ -11,6 +11,8 @@ body {
 
 /* Botões da tela do filme: visual "Sala de projeção" (cores e fontes de /shared/theme.css). */
 #movie-screen { font-family: var(--text); }
+/* Seta escondida com o filme rodando e o cursor parado (tv.js) */
+.idle #movie-screen, .idle #movie-screen * { cursor: none !important; }
 #movie-screen button { font: inherit; color: var(--ink); cursor: pointer; }
 .muted { color: #999; }
 

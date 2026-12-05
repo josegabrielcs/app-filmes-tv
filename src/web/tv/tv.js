@@ -599,6 +599,20 @@ document.addEventListener('keyup', e => {
   else if (k === KEY_PLAY) openSelected();
 });
 
+// Seta do navegador: some 3 s depois do cursor parar, com o filme rodando (sem os controles
+// nativos do vídeo, que faziam isso antes). Volta ao mexer o cursor ou ao pausar.
+let idleTimer = 0;
+function armIdle() {
+  document.body.classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if (current && !video.paused && $('sub-menu').hidden) document.body.classList.add('idle');
+  }, 3000);
+}
+document.addEventListener('mousemove', armIdle);
+video.addEventListener('play', armIdle);
+video.addEventListener('pause', () => { clearTimeout(idleTimer); document.body.classList.remove('idle'); });
+
 document.addEventListener('fullscreenchange', updateFullscreenHint);
 document.addEventListener('webkitfullscreenchange', updateFullscreenHint);
 $('btn-subs').addEventListener('click', e => openSubMenu({ x: e.clientX, y: e.clientY }));
