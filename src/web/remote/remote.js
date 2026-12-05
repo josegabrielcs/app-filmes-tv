@@ -95,7 +95,9 @@ let lastPaused = null;
 function renderHero() {
   if (!state || !state.movieId) return;
   const movie = movies.find(m => m.id === state.movieId);
-  $('hero-art').innerHTML = movie && movie.poster ? `<img src="${esc(movie.poster)}" alt="">` : '';
+  const poster = movie && movie.poster;
+  $('hero-art').innerHTML = poster ? `<img src="${esc(poster)}" alt="">` : '';
+  $('hero-art').parentElement.classList.toggle('no-art', !poster);
   $('now-meta').innerHTML = movie ? metaHtml(movie) : '';
 }
 
