@@ -14,11 +14,16 @@
   <header class="theme-head">
     <h1>Filmes</h1>
     <div class="theme-actions">
-      <button id="refresh" class="pill">Atualizar lista</button>
+      <button id="refresh" class="pill"><span class="key red"></span>Atualizar lista</button>
       <button id="fs-btn" class="pill" hidden><span class="key blue"></span><span id="fs-label">Tela cheia</span></button>
     </div>
   </header>
-  <p id="list-empty" class="empty" hidden>Nenhum filme encontrado. Confira se o pendrive está conectado e clique em Atualizar lista.</p>
+  <div class="theme-keys" aria-hidden="true">
+    <span><b><svg class="ico wide" viewBox="0 0 18 10" aria-hidden="true"><path d="M9 1L1 5l8 4zM17 1L9 5l8 4z"/></svg> <svg class="ico wide" viewBox="0 0 18 10" aria-hidden="true"><path d="M1 1l8 4-8 4zM9 1l8 4-8 4z"/></svg></b>escolher o filme</span>
+    <span><b><svg class="ico" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z"/></svg></b>abrir</span>
+    <span><b>Info</b>último filme visto</span>
+  </div>
+  <p id="list-empty" class="empty" hidden>Nenhum filme encontrado. Confira se o pendrive está conectado e aperte o vermelho para atualizar a lista.</p>
   <ul id="movies" class="grid"></ul>
 </section>
 
@@ -29,7 +34,7 @@
   <div id="subtitle" class="subtitle"></div>
   <div id="paused-bar" class="paused-bar" hidden>
     <span id="paused-time"></span>
-    <span class="hint">Verde: legendas · Amarelo: sair · Azul: tela cheia</span>
+    <span class="hint">Verde: legendas · Amarelo ou ⏹: sair · Info: tempo · Azul: tela cheia</span>
     <button id="btn-subs" class="small">Legendas</button>
     <button id="btn-exit" class="small">Sair do filme</button>
   </div>

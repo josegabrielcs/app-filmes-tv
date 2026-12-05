@@ -1,12 +1,19 @@
 // Tela da TV. ES2017 (sem ?. e ??): o navegador da TV é o Samsung Browser 3.0 (Chrome 94).
-// O navegador da TV fica com setas, OK e Voltar (docs/spike-results.md): a lista é uma grade de
-// capas para o cursor, e só as teclas coloridas chegam à página.
+// O navegador da TV fica com setas, OK e Voltar (docs/spike-results.md). A grade funciona com o
+// cursor e também com as teclas que chegam à página (docs/superpowers/specs/2026-12-05-navegacao-design.md).
 import { findCue, formatTime } from '/shared/cues.js';
-import { cardHtml, posterHtml, metaHtml, esc } from '/shared/grid.js';
+import { cardHtml, posterHtml, metaHtml, esc, formatDuration, lastWatchedFirst } from '/shared/grid.js';
 
-const KEY_GREEN = 404;  // abre/fecha as legendas
-const KEY_YELLOW = 405; // sai do filme; na lista, fecha o popup
+const KEY_RED = 403;    // lista: atualiza
+const KEY_GREEN = 404;  // filme: legendas; popup: começar do início
+const KEY_YELLOW = 405; // sai do filme; fecha o popup
 const KEY_BLUE = 406;   // liga/desliga a tela cheia
+const KEY_STOP = 413;   // igual ao amarelo
+const KEY_INFO = 457;   // lista: último filme visto; filme: mostra o tempo
+// Teclas de mídia: só chegam no keyup, um toque por vez. No filme, ficam com o navegador.
+const KEY_REWIND = 412; // lista: capa anterior
+const KEY_FORWARD = 417; // lista: próxima capa
+const KEY_PLAY = 415;   // lista: abre o popup; popup: assiste
 const STATUS_EVERY_MS = 5000;
 
 const $ = id => document.getElementById(id);
@@ -20,6 +27,7 @@ let subtitleOptions = null;
 let cuesToken = 0;
 let toastTimer = 0;
 let reloadWhenClosed = false; // capas chegaram com o popup aberto
+let sel = -1; // capa destacada pelas teclas (-1: nenhuma)
 
 // ---------- Conexão ----------
 
@@ -76,7 +84,7 @@ async function loadMovies() {
   reloadWhenClosed = false;
   try {
     const res = await fetch('/api/movies');
-    movies = await res.json();
+    movies = lastWatchedFirst(await res.json());
   } catch (e) {
     movies = [];
   }
@@ -94,7 +102,44 @@ function button(text, className, onClick) {
 function renderMovies() {
   $('list-empty').hidden = movies.length > 0;
   $('movies').innerHTML = movies.map(cardHtml).join('');
+  if (sel >= movies.length) sel = movies.length - 1;
+  if (sel >= 0) select(sel);
 }
+
+// ---------- Destaque pelas teclas ----------
+
+function cards() {
+  return $('movies').querySelectorAll('.card');
+}
+
+function select(i) {
+  const all = cards();
+  if (!all.length) return;
+  sel = Math.max(0, Math.min(all.length - 1, i));
+  for (let k = 0; k < all.length; k++) all[k].classList.toggle('sel', k === sel);
+  document.body.classList.add('keys');
+  lastKeyAt = Date.now();
+  all[sel].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function clearSelection() {
+  sel = -1;
+  document.body.classList.remove('keys');
+  const old = $('movies').querySelector('.card.sel');
+  if (old) old.classList.remove('sel');
+}
+
+// Mexer o cursor volta ao modo cursor: some o destaque das teclas. Ao rolar a página o navegador
+// pode gerar um mousemove com o cursor parado; esse não conta.
+let lastMouse = '';
+let lastKeyAt = 0;
+document.addEventListener('mousemove', e => {
+  const at = e.clientX + ',' + e.clientY;
+  if (at === lastMouse) return;
+  lastMouse = at;
+  if (Date.now() - lastKeyAt < 1000) return; // rolagem suave da última tecla ainda acontecendo
+  if (document.body.classList.contains('keys')) clearSelection();
+});
 
 function positionOf(movie) {
   return movie.progress && movie.progress.position > 0 ? movie.progress.position : 0;
@@ -104,16 +149,42 @@ function positionOf(movie) {
 
 let dlgMovie = null;
 
-function openMovie(movie) {
+/** at: posição do cursor no clique ({x, y}); o botão principal abre embaixo dele. Sem at: centro. */
+function openMovie(movie, at) {
   dlgMovie = movie;
   const pos = positionOf(movie);
+  const play = '<svg class="ico" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z"/></svg>';
   const acts = pos
-    ? '<button data-act="cont">Continuar de ' + esc(formatTime(pos)) + '</button>' +
-      '<button class="sec" data-act="start">Começar do início</button>'
-    : '<button data-act="start">Assistir</button>';
+    ? '<button data-act="cont">' + play + 'Continuar de ' + esc(formatTime(pos)) + '</button>' +
+      '<button class="sec" data-act="start"><span class="key green"></span>Começar do início</button>'
+    : '<button data-act="start">' + play + 'Assistir</button>';
   $('box').innerHTML = posterHtml(movie) + '<div><h2>' + esc(movie.title) + '</h2>' + metaHtml(movie) +
     '<div class="acts">' + acts + '<button class="close" data-act="close"><span class="key yellow"></span>Fechar</button></div></div>';
+  const box = $('box');
+  box.style.left = box.style.top = '0px';
   $('dlg').hidden = false;
+  if (at) placeUnderCursor(box, at);
+}
+
+/** Desloca o popup para o botão principal ficar sob o cursor, sem sair da tela. */
+function placeUnderCursor(box, at) {
+  const b = box.querySelector('.acts button').getBoundingClientRect();
+  const r = box.getBoundingClientRect();
+  const m = 16;
+  const clamp = (d, lo, hi) => Math.max(m - lo, Math.min(window.innerWidth - m - hi, d));
+  const dx = clamp(at.x - (b.left + b.width / 2), r.left, r.right);
+  const dy = Math.max(m - r.top, Math.min(window.innerHeight - m - r.bottom, at.y - (b.top + b.height / 2)));
+  box.style.left = Math.round(dx) + 'px';
+  box.style.top = Math.round(dy) + 'px';
+}
+
+/** Ação de um botão do popup: 'cont', 'start' ou 'close'. */
+function popupAction(act) {
+  const movie = dlgMovie;
+  if (!movie) return;
+  if (act === 'close') return closeMovie();
+  closeMovie();
+  startMovie(movie, act === 'cont' ? positionOf(movie) : 0);
 }
 
 function closeMovie() {
@@ -131,17 +202,15 @@ function onLibraryChanged() {
 
 $('movies').addEventListener('click', e => {
   const card = e.target.closest('.card');
-  if (card) openMovie(movies[Number(card.dataset.i)]);
+  if (!card) return;
+  clearSelection();
+  openMovie(movies[Number(card.dataset.i)], { x: e.clientX, y: e.clientY });
 });
 
 $('dlg').addEventListener('click', e => {
   if (e.target === $('dlg')) return closeMovie();
   const b = e.target.closest('[data-act]');
-  if (!b || !dlgMovie) return;
-  const movie = dlgMovie;
-  if (b.dataset.act === 'close') return closeMovie();
-  closeMovie();
-  startMovie(movie, b.dataset.act === 'cont' ? positionOf(movie) : 0);
+  if (b) popupAction(b.dataset.act);
 });
 
 async function startMovie(movie, startAt) {
@@ -162,6 +231,7 @@ async function startMovie(movie, startAt) {
 }
 
 function showList() {
+  if (sel >= 0) sel = 0; // navegando pelas teclas: volta no filme que acabou de ser visto (primeiro da grade)
   $('movie-screen').hidden = true;
   $('list-screen').hidden = false;
   loadMovies();
@@ -402,6 +472,16 @@ function toggleSubMenu() {
   if ($('sub-menu').hidden) openSubMenu(); else closeSubMenu();
 }
 
+/** Info no filme: nome, tempo e quanto falta. */
+function showTime() {
+  if (!current) return;
+  const m = movies.filter(x => x.id === current.movieId)[0];
+  const dur = isFinite(video.duration) ? video.duration : 0;
+  const left = dur ? formatDuration(dur - video.currentTime) : '';
+  toast((m ? m.title + ' · ' : '') + formatTime(video.currentTime) + (dur ? ' de ' + formatTime(dur) : '') +
+    (left ? ' · faltam ' + left : ''), 5000);
+}
+
 function toast(text, ms) {
   const el = $('toast');
   el.textContent = text;
@@ -412,17 +492,45 @@ function toast(text, ms) {
 
 // ---------- Teclas e botões ----------
 
+const popupOpen = () => !$('dlg').hidden;
+const onList = () => !current && !$('list-screen').hidden;
+
 document.addEventListener('keydown', e => {
-  if (e.keyCode === KEY_BLUE) { e.preventDefault(); toggleFullscreen(); return; }
-  if (!$('dlg').hidden) {
-    if (e.keyCode === KEY_YELLOW || e.key === 'Escape') { e.preventDefault(); closeMovie(); }
+  const k = e.keyCode;
+  if (k === KEY_BLUE) { e.preventDefault(); toggleFullscreen(); return; }
+  if (popupOpen()) {
+    if (k === KEY_YELLOW || k === KEY_STOP || e.key === 'Escape') { e.preventDefault(); closeMovie(); }
+    else if (k === KEY_GREEN) { e.preventDefault(); popupAction('start'); }
     return;
   }
-  if (!current) return;
-  if (e.keyCode === KEY_GREEN) { e.preventDefault(); toggleSubMenu(); }
-  else if (e.keyCode === KEY_YELLOW) { e.preventDefault(); exitMovie(); }
+  if (current) {
+    if (k === KEY_GREEN) { e.preventDefault(); toggleSubMenu(); }
+    else if (k === KEY_YELLOW || k === KEY_STOP) { e.preventDefault(); exitMovie(); }
+    else if (k === KEY_INFO) { e.preventDefault(); showTime(); }
+    return;
+  }
+  if (!onList()) return;
+  if (k === KEY_RED) { e.preventDefault(); refreshList(); }
+  // Info: o último filme visto fica no começo da grade (lastWatchedFirst).
+  else if (k === KEY_INFO) { e.preventDefault(); select(0); }
 });
-// As teclas de mídia (▶ ⏸ ⏪ ⏩) o navegador já aplica sozinho no <video>; não tratar aqui.
+
+// Teclas de mídia: só na lista e no popup. No filme o navegador já as aplica sozinho no <video>.
+document.addEventListener('keyup', e => {
+  if (current) return;
+  const k = e.keyCode;
+  if (popupOpen()) {
+    if (k === KEY_PLAY) popupAction(positionOf(dlgMovie) ? 'cont' : 'start');
+    return;
+  }
+  if (!onList()) return;
+  if (k === KEY_FORWARD) select(sel < 0 ? 0 : sel + 1);
+  else if (k === KEY_REWIND) select(sel < 0 ? 0 : sel - 1);
+  else if (k === KEY_PLAY) {
+    if (sel < 0) select(0);
+    else if (movies[sel]) openMovie(movies[sel]);
+  }
+});
 
 document.addEventListener('fullscreenchange', updateFullscreenHint);
 document.addEventListener('webkitfullscreenchange', updateFullscreenHint);
@@ -436,10 +544,11 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (b) b.blur();
 });
-$('refresh').addEventListener('click', async () => {
+async function refreshList() {
   await fetch('/api/rescan', { method: 'POST' }).catch(() => {});
   loadMovies();
-});
+}
+$('refresh').addEventListener('click', refreshList);
 
 video.setAttribute('controlsList', 'nofullscreen'); // a tela cheia é a da página, para a legenda aparecer
 

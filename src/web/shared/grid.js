@@ -21,6 +21,16 @@ export function watchedRatio(movie) {
   return total > 0 ? Math.min(1, p.position / total) : 0;
 }
 
+/** Põe primeiro o filme visto mais recentemente (com progresso); os outros ficam na ordem de antes. */
+export function lastWatchedFirst(movies) {
+  let best = -1;
+  movies.forEach((m, i) => {
+    const p = m.progress;
+    if (p && p.position > 0 && (best < 0 || (p.updatedAt || 0) > (movies[best].progress.updatedAt || 0))) best = i;
+  });
+  return best <= 0 ? movies.slice() : [movies[best]].concat(movies.slice(0, best), movies.slice(best + 1));
+}
+
 /** Capa (imagem com carregamento preguiçoso, ou capa desenhada) com a barra de progresso. */
 export function posterHtml(movie) {
   const inner = movie.poster

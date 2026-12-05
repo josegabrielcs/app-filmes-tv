@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { esc, formatDuration, watchedRatio, posterHtml, cardHtml } from '../src/web/shared/grid.js';
+import { esc, formatDuration, watchedRatio, posterHtml, cardHtml, lastWatchedFirst } from '../src/web/shared/grid.js';
 import { formatDuration as serverFormat } from '../src/server/names.js';
 
 test('esc protege nomes com caracteres de HTML', () => {
@@ -48,4 +48,13 @@ test('CSS compartilhado sem recursos que o Chrome 94 da TV não entende', () => 
   for (const bad of ['color-mix', ':has(', '@container', 'dvh', 'svh', 'text-wrap', 'backdrop-filter', 'inset:', '&']) {
     assert.ok(!css.includes(bad), 'achou ' + bad);
   }
+});
+
+test('lastWatchedFirst põe o filme visto mais recentemente no começo', () => {
+  const p = (position, updatedAt) => ({ position, duration: 100, updatedAt });
+  const ms = [{ id: 'a', progress: null }, { id: 'b', progress: p(10, 5) }, { id: 'c', progress: p(20, 9) }, { id: 'd', progress: p(0, 99) }];
+  assert.deepEqual(lastWatchedFirst(ms).map(m => m.id), ['c', 'a', 'b', 'd']);
+  assert.deepEqual(ms.map(m => m.id), ['a', 'b', 'c', 'd'], 'não mexe na lista original');
+  assert.deepEqual(lastWatchedFirst([{ id: 'a', progress: null }]).map(m => m.id), ['a']);
+  assert.deepEqual(lastWatchedFirst([]), []);
 });
