@@ -23,7 +23,7 @@ async function setup(opts = {}) {
   await fs.writeFile(path.join(dir, 'segredo.txt'), 'não');
   const progress = await ProgressStore.open(path.join(dir, 'data', 'progress.json'));
   const posters = opts.posters ? await opts.posters(dir) : undefined;
-  const app = await createApp({ folders: [dir, path.join(dir, 'nao-existe')], progress, webRoot, posters });
+  const app = await createApp({ folders: [dir, path.join(dir, 'nao-existe')], progress, webRoot, posters, prefetchSubtitles: false });
   await new Promise(r => app.server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${app.server.address().port}`;
   const id = movieId(videoPath);

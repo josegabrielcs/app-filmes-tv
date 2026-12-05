@@ -4,6 +4,7 @@ import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { scanLibrary } from './library.js';
 import { listSubtitles, getCues } from './subtitles/index.js';
+import { createPrefetcher } from './subtitles/prefetch.js';
 import { initialState, applyCommand, applyStatus, withTvConnected, loadCommandFor } from './session.js';
 
 const VIDEO_MIME = {
@@ -112,18 +113,25 @@ function sendPoster(res, postersDir, name) {
 
 /**
  * @param {{ folders: string[], progress: import('./progress.js').ProgressStore, webRoot: string,
- *   posters?: import('./posters.js').PosterService|null }} options
+ *   posters?: import('./posters.js').PosterService|null, prefetchSubtitles?: boolean }} options
  */
-export async function createApp({ folders, progress, webRoot, posters = null }) {
+export async function createApp({ folders, progress, webRoot, posters = null, prefetchSubtitles = true }) {
   let movies = [];
   let byId = new Map();
   let lastScan = 0;
+  let state = initialState();
+
+  // Legendas embutidas lidas antes, só sem filme aberto na TV. Pausado conta como aberto: senão a
+  // leitura recomeçaria do zero a cada pausa e seria cortada ao voltar o filme.
+  const playingPath = () => (state.movieId && state.tvConnected && byId.get(state.movieId)?.path) || null;
+  const prefetcher = prefetchSubtitles ? createPrefetcher({ playingPath }) : null;
 
   async function rescan() {
     movies = await scanLibrary(folders);
     byId = new Map(movies.map(m => [m.id, m]));
     lastScan = Date.now();
     posters?.enqueue(movies); // em segundo plano: não segura a resposta
+    prefetcher?.enqueue(movies.map(m => m.path));
   }
 
   function movieJson(m) {
@@ -141,7 +149,6 @@ export async function createApp({ folders, progress, webRoot, posters = null }) 
   }
 
   // ---------- Sessão e WebSocket ----------
-  let state = initialState();
   const tvs = new Set();
   const clients = new Set();
   let lastFlush = 0;
@@ -151,6 +158,7 @@ export async function createApp({ folders, progress, webRoot, posters = null }) 
   }
 
   function broadcastState() {
+    prefetcher?.update(); // filme começou ou parou: segura ou solta a leitura antecipada
     for (const ws of clients) send(ws, { type: 'state', state });
   }
 

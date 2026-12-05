@@ -19,7 +19,7 @@ export function setExtractDir(dir) {
 }
 
 /**
- * @typedef {{ dir: string, upTo: number, done: boolean, failed: boolean, cancelled: boolean,
+ * @typedef {{ dir: string, videoPath: string, background: boolean, upTo: number, done: boolean, failed: boolean, cancelled: boolean,
  *   proc: import('node:child_process').ChildProcess|null, ready: Promise<void>, finished: Promise<void> }} Job
  */
 
@@ -42,7 +42,8 @@ function cancel(job) {
 
 /**
  * Começa (ou reaproveita) a extração das faixas `indexes` do vídeo.
- * Sem `urgent`, não atrapalha outra extração em andamento (devolve null).
+ * Sem `urgent`, não atrapalha outra extração em andamento (devolve null) e fica marcada como
+ * leitura de fundo, que `cancelBackground` interrompe quando um filme começa a tocar.
  * Com `urgent` (a TV pediu a legenda), interrompe a extração de outro filme.
  * @returns {Promise<Job|null>}
  */
@@ -50,6 +51,7 @@ export async function ensureExtraction(videoPath, indexes, urgent) {
   const dir = await dirFor(videoPath);
   const known = jobs.get(dir);
   if (known) {
+    if (urgent) known.background = false; // a TV precisa dela: não é mais de fundo
     await known.ready;
     return known;
   }
@@ -57,7 +59,7 @@ export async function ensureExtraction(videoPath, indexes, urgent) {
   let finish;
   /** @type {Job} */
   const job = {
-    dir, upTo: 0, done: false, failed: false, cancelled: false, proc: null,
+    dir, videoPath, background: !urgent, upTo: 0, done: false, failed: false, cancelled: false, proc: null,
     ready: Promise.resolve(), finished: new Promise(r => { finish = r; }),
   };
   jobs.set(dir, job);
@@ -143,4 +145,14 @@ export async function readExtracted(videoPath, index, indexes) {
 export async function waitExtraction(videoPath, indexes) {
   const job = await ensureExtraction(videoPath, indexes, true);
   if (job) await job.finished;
+}
+
+/**
+ * Um filme começou a tocar: a leitura de fundo de outro filme para, para não disputar o pendrive
+ * com o vídeo. Devolve true se parou alguma.
+ */
+export function cancelBackground(playingPath) {
+  if (!running || !running.background || running.videoPath === playingPath) return false;
+  cancel(running);
+  return true;
 }
