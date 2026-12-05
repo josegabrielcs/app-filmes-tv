@@ -52,23 +52,6 @@ if [ -d "$desktop" ]; then
     gio set "$desktop/filmes-tv.desktop" metadata::trusted true 2>/dev/null || true
   fi
 fi
-# Segundo atalho: ver de novo o endereço para digitar na TV.
-addr_launcher="[Desktop Entry]
-Type=Application
-Name=Endereço para a TV
-Comment=Mostra o endereço para digitar na TV e o QR do controle no celular
-Exec=$project/deploy/filmes-tv-endereco.sh
-Icon=network-wireless
-Terminal=false
-Categories=AudioVideo;Video;"
-printf '%s\n' "$addr_launcher" > "$apps/filmes-tv-endereco.desktop"
-if [ -d "$desktop" ]; then
-  printf '%s\n' "$addr_launcher" > "$desktop/filmes-tv-endereco.desktop"
-  chmod +x "$desktop/filmes-tv-endereco.desktop"
-  if command -v gio >/dev/null; then
-    gio set "$desktop/filmes-tv-endereco.desktop" metadata::xfce-exe-checksum \
-      "$(sha256sum "$desktop/filmes-tv-endereco.desktop" | cut -d' ' -f1)" 2>/dev/null || true
-    gio set "$desktop/filmes-tv-endereco.desktop" metadata::trusted true 2>/dev/null || true
-  fi
-fi
-echo "Pronto. Use o ícone \"Filmes na TV\" (área de trabalho ou menu) para ligar e desligar, e \"Endereço para a TV\" para ver o endereço."
+# Atalho antigo do endereço (removido): o endereço fica no botão "Ver endereço" da notificação.
+rm -f "$apps/filmes-tv-endereco.desktop" "$desktop/filmes-tv-endereco.desktop"
+echo "Pronto. Use o ícone \"Filmes na TV\" (área de trabalho ou menu) para ligar e desligar."
