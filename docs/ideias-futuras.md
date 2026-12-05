@@ -39,7 +39,8 @@ Fatos que limitam as opções:
 | Converter na hora o que a TV não toca (`.avi` etc.) | alto | ffmpeg, pesa no processador. |
 | Legendas em imagem (PGS) | alto | Exige converter a imagem em texto ou desenhar por cima do vídeo. |
 | Ler antes as legendas embutidas (MKV) | baixo | **Feito em 2026-12-05.** Ao achar um MKV novo, ler as legendas em segundo plano (um filme por vez, sem filme tocando): na hora de assistir, aparecem na hora. Conversa de 2026-12-05. |
-| Legendas embutidas "como o VLC" | alto | Tirar as falas dos mesmos pedaços do MKV que o notebook já manda para a TV, sem ler o arquivo de novo. Exige ler o formato MKV no servidor. |
+| Legendas embutidas "como o VLC" | alto | **Resolvido de outro jeito em 2026-12-05:** o índice do MKV aponta cada fala, e o servidor lê só elas (segundos). |
+| (ideia original) Legendas "como o VLC" | alto | Tirar as falas dos mesmos pedaços do MKV que o notebook já manda para a TV, sem ler o arquivo de novo. Exige ler o formato MKV no servidor. |
 
 ## Notas de rede (dúvidas já respondidas)
 

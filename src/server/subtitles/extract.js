@@ -3,10 +3,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { readMkvSubtitles, toSrt } from './mkv.js';
 
-// Tirar uma legenda de dentro de um MKV obriga o ffmpeg a ler o arquivo inteiro: num pendrive,
-// 1 a 3 minutos. Por isso todas as faixas de texto saem numa leitura só, gravadas aos poucos
-// (a legenda do começo do filme fica pronta em segundos) e guardadas em disco para as próximas vezes.
+// Primeiro tenta a leitura rápida do MKV (mkv.js): pelo índice do arquivo, pula direto para cada
+// fala, em segundos. Se não der, o ffmpeg lê o arquivo inteiro (num pendrive, 1 a 3 minutos), com
+// todas as faixas numa leitura só, gravadas aos poucos (a legenda do começo do filme fica pronta em
+// segundos). Nos dois casos, o resultado fica guardado em disco para as próximas vezes.
 
 const ffmpegBin = () => process.env.FFMPEG_PATH || 'ffmpeg';
 const DONE_FILE = 'pronto.json';
@@ -87,6 +89,19 @@ async function prepare(job, videoPath, indexes, finish) {
   await fs.rm(job.dir, { recursive: true, force: true });
   await fs.mkdir(job.dir, { recursive: true });
   if (job.cancelled) throw new Error('cancelada');
+  if (/\.(mkv|webm)$/i.test(videoPath)) {
+    const fast = await readMkvSubtitles(videoPath, indexes);
+    if (job.cancelled) throw new Error('cancelada');
+    if (fast) {
+      for (const [i, cues] of fast) await fs.writeFile(path.join(job.dir, i + '.srt'), toSrt(cues));
+      await fs.writeFile(path.join(job.dir, DONE_FILE), JSON.stringify({ video: videoPath, indexes, fast: true }));
+      job.done = true;
+      job.upTo = Infinity;
+      if (running === job) running = null;
+      finish();
+      return;
+    }
+  }
   const args = ['-v', 'error', '-nostdin', '-nostats', '-y', '-i', videoPath, '-progress', 'pipe:1'];
   for (const i of indexes) {
     args.push('-map', '0:' + i, '-c:s', 'srt', '-flush_packets', '1', '-f', 'srt', path.join(job.dir, i + '.srt'));
