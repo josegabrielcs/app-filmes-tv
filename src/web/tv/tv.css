@@ -17,7 +17,7 @@ body {
 .muted { color: #999; }
 
 /* ---------- Lista ---------- */
-#list-screen { height: 100%; overflow-y: auto; padding: 0 5vw 5vh; scroll-padding-top: 20vh; }
+#list-screen { height: 100%; overflow-y: auto; padding: 0 5vw 5vh; scroll-padding-top: 20vh; scroll-padding-bottom: 3vh; }
 /* Título e teclas fixos no alto; a grade rola por baixo (scroll-padding: o filme destacado não some embaixo deles) */
 .list-top { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: 0 -5vw 2vh; padding: 3.5vh 5vw 1vh; }
 /* O espaço até a grade fica fora do topo fixo: a borda azul da primeira linha (1,2vh acima da capa) não é coberta */
