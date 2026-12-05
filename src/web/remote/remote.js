@@ -29,6 +29,8 @@ function connect() {
   };
   ws.onclose = () => {
     $('conn').hidden = false;
+    // Sem o notebook, não dá para saber da TV: mostra "não conectada" e apaga os botões de assistir.
+    if (state) { state = { ...state, tvConnected: false }; renderTvStatus(); renderSheetTv(); }
     setTimeout(connect, 2000);
   };
 }
@@ -48,8 +50,11 @@ function onState(next) {
   const stopped = state && state.movieId && !next.movieId;
   state = next;
   stateAt = Date.now();
-  $('tv-off').hidden = state.tvConnected;
+  renderTvStatus();
+  renderSheetTv();
   $('now').hidden = !state.movieId;
+  // Filme na TV: a tela é só o controle dele (sem a lista nem a busca embaixo).
+  document.body.classList.toggle('playing', !!state.movieId);
   if (state.movieId) {
     $('now-title').textContent = state.title || '';
     offset = state.offset;
@@ -88,8 +93,8 @@ function renderPosition() {
   }
 }
 
-const ICON_PLAY = '<svg width="40" height="40" viewBox="0 0 24 24" fill="#23282e" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>';
-const ICON_PAUSE = '<svg width="38" height="38" viewBox="0 0 24 24" fill="#23282e" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>';
+const ICON_PLAY = '<svg width="34" height="34" viewBox="0 0 24 24" fill="#23282e" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>';
+const ICON_PAUSE = '<svg width="32" height="32" viewBox="0 0 24 24" fill="#23282e" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>';
 let lastPaused = null;
 
 /** Capa de fundo, ano e duração do filme que está tocando (da lista de filmes). */
@@ -195,10 +200,9 @@ $('now-sub').addEventListener('change', e => {
   command({ type: 'setSubtitle', subtitleId: e.target.value || null });
 });
 
-// Painel de legenda e atraso: os dois botões abrem o mesmo painel.
+// Painel de legenda e atraso: aberto pela caixa da legenda.
 function closeNowSheet() { $('now-sheet').hidden = true; }
 $('open-sub').addEventListener('click', () => { $('now-sheet').hidden = false; });
-$('open-off').addEventListener('click', () => { $('now-sheet').hidden = false; });
 $('now-sheet-close').addEventListener('click', closeNowSheet);
 $('now-sheet').addEventListener('click', e => { if (e.target === $('now-sheet')) closeNowSheet(); });
 
@@ -224,6 +228,14 @@ async function loadMovies() {
   renderMovies();
 }
 
+/** Faixa da TV na barra de baixo: conectada ou não (o endereço aparece ao tocar). */
+function renderTvStatus() {
+  const on = !!(state && state.tvConnected);
+  $('tv-dot').classList.toggle('off', !on);
+  $('tv-state').textContent = on ? 'TV conectada' : 'TV não conectada';
+}
+renderTvStatus();
+
 const fold = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 function renderMovies() {
@@ -232,7 +244,7 @@ function renderMovies() {
   $('empty').hidden = shown.length > 0;
   $('empty').textContent = movies.length
     ? 'Nenhum filme com esse nome.'
-    : 'Nenhum filme encontrado. Confira se o pendrive está conectado e toque em ↻.';
+    : 'Nenhum filme encontrado. Confira se o pendrive está conectado e toque em atualizar, embaixo.';
   $('movies').innerHTML = shown.map(m => cardHtml(m, movies.indexOf(m))).join('');
   renderHero(); // a capa do filme tocando pode ter chegado agora
 }
@@ -285,6 +297,7 @@ async function openSheet(movie) {
   }
 
   const play = startAt => {
+    if (!state || !state.tvConnected) return; // sem TV, não abre o filme
     const checked = subsEl.querySelector('input:checked');
     const subtitleId = checked && checked.value ? checked.value : null;
     const offset = movie.progress ? movie.progress.offset || 0 : 0;
@@ -306,6 +319,14 @@ async function openSheet(movie) {
   } else {
     add('Assistir', 'primary', () => play(0));
   }
+  renderSheetTv();
+}
+
+/** Sem TV conectada, os botões de assistir ficam apagados, com o aviso. */
+function renderSheetTv() {
+  const on = !!(state && state.tvConnected);
+  $('sheet-no-tv').hidden = on;
+  for (const b of $('sheet-actions').querySelectorAll('button')) b.disabled = !on;
 }
 
 function closeSheet() {
@@ -314,7 +335,7 @@ function closeSheet() {
 }
 $('sheet-cancel').addEventListener('click', closeSheet);
 
-// Endereço para a TV: a qualquer hora, pelo botão ao lado da busca.
+// Endereço para a TV: a qualquer hora, pela faixa da TV embaixo.
 function closeAddr() { $('addr-sheet').hidden = true; }
 $('open-addr').addEventListener('click', () => {
   $('addr-sheet').hidden = false;
