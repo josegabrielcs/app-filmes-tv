@@ -39,9 +39,18 @@ for _ in $(seq 1 20); do
   sleep 0.5
 done
 ip="$(hostname -I | awk '{print $1}')"
-notify "Ligado.
+msg="Ligado.
 TV: http://$ip:$port/tv
 Celular: http://$ip:$port/
 Clique no ícone de novo para desligar."
-# A notificação some rápido: abre também a página com o endereço grande (e o QR do celular).
-xdg-open "http://localhost:$port/endereco.html" >/dev/null 2>&1 &
+if command -v notify-send >/dev/null; then
+  # Botão opcional na notificação: abre a página com o endereço grande (e o QR do celular).
+  # Em segundo plano, para o ícone não ficar esperando o clique.
+  (
+    choice="$(notify-send -i video-display -A endereco="Ver endereço" "Filmes na TV" "$msg" 2>/dev/null)"
+    [ "$choice" = endereco ] && xdg-open "http://localhost:$port/endereco.html" >/dev/null 2>&1
+  ) </dev/null >/dev/null 2>&1 &
+  disown 2>/dev/null || true
+else
+  echo "$msg"
+fi
