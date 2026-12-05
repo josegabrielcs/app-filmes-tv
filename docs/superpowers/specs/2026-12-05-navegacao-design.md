@@ -16,6 +16,7 @@ Aprovado pelo usuário em 2026-12-05 e ajustado depois do primeiro teste na TV. 
 | Popup | Amarelo ou ⏹ | fecha |
 | Filme | Amarelo ou ⏹ | sai do filme |
 | Filme | Info | mostra por alguns segundos o nome, o tempo e quanto falta |
+| Filme | Verde | toca / pausa |
 | Filme | Vermelho | legendas (antes era o verde) |
 | Filme | Azul | tela cheia (como antes) |
 

@@ -5,7 +5,7 @@ import { findCue, formatTime } from '/shared/cues.js';
 import { cardHtml, posterHtml, metaHtml, esc, formatDuration, lastWatchedIndex } from '/shared/grid.js';
 
 const KEY_RED = 403;    // lista: atualiza; popup: começar do início; filme: legendas
-const KEY_GREEN = 404;  // lista: abre o filme destacado; popup: assiste ou continua
+const KEY_GREEN = 404;  // lista: abre o filme destacado; popup: assiste ou continua; filme: toca/pausa
 const KEY_YELLOW = 405; // sai do filme; fecha o popup
 const KEY_BLUE = 406;   // liga/desliga a tela cheia
 const KEY_STOP = 413;   // igual ao amarelo
@@ -510,6 +510,7 @@ document.addEventListener('keydown', e => {
   }
   if (current) {
     if (k === KEY_RED) { e.preventDefault(); toggleSubMenu(); }
+    else if (k === KEY_GREEN) { e.preventDefault(); if (video.paused) playVideo(); else video.pause(); }
     else if (k === KEY_YELLOW || k === KEY_STOP) { e.preventDefault(); exitMovie(); }
     else if (k === KEY_INFO) { e.preventDefault(); showTime(); }
     return;
