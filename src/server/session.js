@@ -25,8 +25,10 @@ export function cleanOffsets(v) {
 function withOffset(state, offset) {
   const offsets = { ...state.offsets };
   if (state.subtitleId) {
-    if (offset) offsets[state.subtitleId] = offset;
-    else delete offsets[state.subtitleId];
+    const known = Object.hasOwn(offsets, state.subtitleId);
+    if (!offset) delete offsets[state.subtitleId];
+    // Uma legenda nova além do limite vale agora, mas não fica gravada.
+    else if (known || Object.keys(offsets).length < MAX_OFFSETS) offsets[state.subtitleId] = offset;
   }
   return { ...state, offset: state.subtitleId ? offset : 0, offsets };
 }

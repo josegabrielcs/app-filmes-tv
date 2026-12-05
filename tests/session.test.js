@@ -189,3 +189,21 @@ test('play recebe os atrasos gravados, só os válidos', () => {
   const { state } = applyCommand(initialState(), { ...PLAY, offsets: { 'emb:2': -4, ruim: 'x', zero: 0 } });
   assert.deepEqual(state.offsets, { 'emb:2': -4, 'file:a.srt': 1 });
 });
+
+test('atraso por toques não passa de ±600 s', () => {
+  let s = playing();
+  for (let i = 0; i < 5; i++) s = applyCommand(s, { type: 'nudgeOffset', delta: 200 }).state;
+  assert.equal(s.offset, 600);
+  assert.equal(s.offsets['file:a.srt'], 600);
+});
+
+test('no máximo 50 legendas com atraso gravado', () => {
+  const offsets = {};
+  for (let i = 0; i < 50; i++) offsets['file:' + i + '.srt'] = 1;
+  let s = applyCommand(initialState(), { ...PLAY, subtitleId: 'file:0.srt', offsets }).state;
+  s = applyCommand(s, { type: 'setSubtitle', subtitleId: 'file:nova.srt' }).state;
+  s = applyCommand(s, { type: 'setOffset', offset: 2 }).state;
+  assert.equal(s.offset, 2);
+  assert.equal(Object.keys(s.offsets).length, 50);
+  assert.equal(s.offsets['file:nova.srt'], undefined);
+});

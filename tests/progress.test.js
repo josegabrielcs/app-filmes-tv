@@ -71,4 +71,7 @@ test('atraso por legenda: grava e lê; progresso antigo vale para a legenda dele
   store.update('novo', { position: 0, duration: 0, subtitleId: 'emb:2', offset: -4, offsets: { 'emb:2': -4, 'file:b.srt': 7 } });
   assert.deepEqual(store.offsetsOf('novo'), { 'emb:2': -4, 'file:b.srt': 7 });
   assert.deepEqual(store.offsetsOf('nada'), {});
+  // Já no formato novo, mesmo vazio: o atraso antigo não volta.
+  store.data.zerado = { position: 0, duration: 0, subtitleId: 'file:a.srt', offset: -2, offsets: {}, updatedAt: 0 };
+  assert.deepEqual(store.offsetsOf('zerado'), {});
 });

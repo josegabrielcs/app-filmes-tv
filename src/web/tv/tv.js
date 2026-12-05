@@ -305,6 +305,7 @@ function handleCommand(cmd) {
       if (!current) return;
       if (typeof cmd.offset === 'number') current.offset = cmd.offset; // cada legenda tem o seu atraso
       setSubtitle(cmd.subtitleId);
+      if (tune) renderTune(); // o atraso agora é o da nova legenda
       if (!$('sub-menu').hidden) {
         // Trocada pelo celular com o quadro aberto: refaz a lista (as ferramentas dependem de ter
         // legenda) com o destaque nela.
@@ -314,6 +315,12 @@ function handleCommand(cmd) {
     case 'offset':
       if (!current) return;
       {
+        // Eco de um toque do ajuste fino: com outros toques ainda a caminho, o valor de agora
+        // já passou (o servidor soma), então espera o último eco para não piscar.
+        if (nudges.count && Date.now() - nudges.at < 3000) {
+          nudges.count--;
+          if (nudges.count) return;
+        } else nudges.count = 0;
         const echo = cmd.offset === current.offset; // eco do que a própria TV acabou de mandar
         current.offset = cmd.offset;
         renderSubtitle();
@@ -341,6 +348,7 @@ function load(cmd) {
     // Legenda nova, ou a mesma ainda pela metade (o servidor pode ter reiniciado): busca de novo.
     if (current.subtitleId !== cmd.subtitleId || current.cuesUpTo !== Infinity) setSubtitle(cmd.subtitleId);
     current.offset = cmd.offset;
+    if (tune) renderTune();
     if (current.ready && Math.abs(video.currentTime - cmd.startAt) > 5) video.currentTime = cmd.startAt;
     return;
   }
@@ -556,7 +564,10 @@ async function fillSubMenu(at, step) {
   if (!current || current.movieId !== movieId) return;
   if (!video.paused) return; // voltou a tocar (▶ do controle) antes de a lista chegar: desiste de abrir
   subStep = step || subStep;
-  if (subStep === 'home' && !current.subtitleId) { subStep = 'list'; subFromHome = false; } // sem legenda, nada a acertar
+  if (!current.subtitleId) { // sem legenda, nada a acertar: só a lista, e o amarelo fecha
+    subStep = 'list';
+    subFromHome = false;
+  }
   const list = [{ id: null, label: 'Sem legenda' }].concat(subtitleOptions);
   if (subStep === 'home') {
     subChoices = [
@@ -591,7 +602,7 @@ async function fillSubMenu(at, step) {
   });
   markSubtitle();
   const menu = $('sub-menu');
-  menu.style.transform = '';
+  if (step) menu.style.transform = ''; // refeito por mudança do celular (sem step): fica onde está
   menu.hidden = false;
   ul.scrollTop = 0; // depois de aparecer: escondido, o navegador pode ignorar
   showCurrentOption(false);
@@ -696,6 +707,7 @@ function closeSubMenu(resume) {
 // o atraso sai do instante do toque. Ajuste fino: vermelho e verde movem a legenda em passos.
 
 const FINE_STEPS = [0.1, 0.5, 1, 5];
+const nudges = { count: 0, at: 0 }; // toques do ajuste fino cujo eco ainda não voltou
 
 function formatOffset(v) {
   const n = Number(v) || 0;
@@ -763,6 +775,8 @@ function fineMove(sign) {
   // O servidor soma (nudgeOffset): toques rápidos não se perdem com o eco chegando no meio.
   const offset = clampOffset(Math.round(((current.offset || 0) + sign * tune.step) * 10) / 10);
   current.offset = offset === 0 ? 0 : offset;
+  nudges.count++;
+  nudges.at = Date.now();
   command({ type: 'nudgeOffset', delta: sign * tune.step });
   renderSubtitle();
   renderTune();
