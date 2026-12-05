@@ -1,10 +1,11 @@
 // Tela da TV. ES2017 (sem ?. e ??): o navegador da TV é o Samsung Browser 3.0 (Chrome 94).
-// O navegador da TV fica com setas, OK e Voltar (docs/spike-results.md): a lista é feita de
-// botões grandes para o cursor, e no filme só as teclas coloridas chegam à página.
+// O navegador da TV fica com setas, OK e Voltar (docs/spike-results.md): a lista é uma grade de
+// capas para o cursor, e só as teclas coloridas chegam à página.
 import { findCue, formatTime } from '/shared/cues.js';
+import { cardHtml, posterHtml, metaHtml, esc } from '/shared/grid.js';
 
 const KEY_GREEN = 404;  // abre/fecha as legendas
-const KEY_YELLOW = 405; // sai do filme
+const KEY_YELLOW = 405; // sai do filme; na lista, fecha o popup
 const KEY_BLUE = 406;   // liga/desliga a tela cheia
 const STATUS_EVERY_MS = 5000;
 
@@ -18,6 +19,7 @@ let current = null;   // { movieId, subtitleId, offset, cues, ready, pendingStar
 let subtitleOptions = null;
 let cuesToken = 0;
 let toastTimer = 0;
+let reloadWhenClosed = false; // capas chegaram com o popup aberto
 
 // ---------- Conexão ----------
 
@@ -33,6 +35,7 @@ function connect() {
     let msg;
     try { msg = JSON.parse(ev.data); } catch (e) { return; }
     if (msg.type === 'command') handleCommand(msg.command);
+    else if (msg.type === 'library') onLibraryChanged();
   };
   ws.onclose = () => {
     $('conn').hidden = false;
@@ -70,6 +73,7 @@ function exitMovie() {
 // ---------- Lista ----------
 
 async function loadMovies() {
+  reloadWhenClosed = false;
   try {
     const res = await fetch('/api/movies');
     movies = await res.json();
@@ -88,28 +92,58 @@ function button(text, className, onClick) {
 }
 
 function renderMovies() {
-  const ul = $('movies');
-  ul.textContent = '';
   $('list-empty').hidden = movies.length > 0;
-  movies.forEach(movie => {
-    const li = document.createElement('li');
-    const pos = movie.progress && movie.progress.position > 0 ? movie.progress.position : 0;
-    if (pos) {
-      const name = document.createElement('div');
-      name.className = 'movie-name';
-      name.textContent = movie.title;
-      const row = document.createElement('div');
-      row.className = 'movie-progress';
-      row.appendChild(button('Continuar de ' + formatTime(pos), '', () => startMovie(movie, pos)));
-      row.appendChild(button('Começar do início', '', () => startMovie(movie, 0)));
-      li.appendChild(name);
-      li.appendChild(row);
-    } else {
-      li.appendChild(button(movie.title, 'movie-title', () => startMovie(movie, 0)));
-    }
-    ul.appendChild(li);
-  });
+  $('movies').innerHTML = movies.map(cardHtml).join('');
 }
+
+function positionOf(movie) {
+  return movie.progress && movie.progress.position > 0 ? movie.progress.position : 0;
+}
+
+// ---------- Popup do filme ----------
+
+let dlgMovie = null;
+
+function openMovie(movie) {
+  dlgMovie = movie;
+  const pos = positionOf(movie);
+  const acts = pos
+    ? '<button data-act="cont">Continuar de ' + esc(formatTime(pos)) + '</button>' +
+      '<button class="sec" data-act="start">Começar do início</button>'
+    : '<button data-act="start">Assistir</button>';
+  $('box').innerHTML = posterHtml(movie) + '<div><h2>' + esc(movie.title) + '</h2>' + metaHtml(movie) +
+    '<div class="acts">' + acts + '<button class="close" data-act="close"><span class="key yellow"></span>Fechar</button></div></div>';
+  $('dlg').hidden = false;
+  $('box').querySelector('button').focus();
+}
+
+function closeMovie() {
+  if ($('dlg').hidden) return;
+  $('dlg').hidden = true;
+  dlgMovie = null;
+  if (reloadWhenClosed) loadMovies();
+}
+
+function onLibraryChanged() {
+  if ($('list-screen').hidden) return; // ao voltar para a lista ela é recarregada
+  if (!$('dlg').hidden) { reloadWhenClosed = true; return; }
+  loadMovies();
+}
+
+$('movies').addEventListener('click', e => {
+  const card = e.target.closest('.card');
+  if (card) openMovie(movies[Number(card.dataset.i)]);
+});
+
+$('dlg').addEventListener('click', e => {
+  if (e.target === $('dlg')) return closeMovie();
+  const b = e.target.closest('[data-act]');
+  if (!b || !dlgMovie) return;
+  const movie = dlgMovie;
+  if (b.dataset.act === 'close') return closeMovie();
+  closeMovie();
+  startMovie(movie, b.dataset.act === 'cont' ? positionOf(movie) : 0);
+});
 
 async function startMovie(movie, startAt) {
   enterFullscreen(); // ainda dentro do clique, que libera a tela cheia
@@ -144,7 +178,9 @@ function isFullscreen() {
 // celular não tem esse gesto, então a TV avisa para apertar o azul. Como a tela cheia vale
 // para a página inteira, ligada na lista continua ligada nos filmes.
 function updateFullscreenHint() {
-  $('fs-hint').hidden = isFullscreen();
+  const el = document.documentElement;
+  $('fs-btn').hidden = !(el.requestFullscreen || el.webkitRequestFullscreen);
+  $('fs-label').textContent = isFullscreen() ? 'Sair da tela cheia' : 'Tela cheia';
 }
 
 /** onFail: chamado se o navegador recusar (sem gesto do usuário na TV). */
@@ -197,6 +233,7 @@ function handleCommand(cmd) {
 }
 
 function load(cmd) {
+  closeMovie();
   $('list-screen').hidden = true;
   $('movie-screen').hidden = false;
   enterFullscreen(() => toast('Aperte o botão azul para tela cheia.', 6000));
@@ -378,6 +415,10 @@ function toast(text, ms) {
 
 document.addEventListener('keydown', e => {
   if (e.keyCode === KEY_BLUE) { e.preventDefault(); toggleFullscreen(); return; }
+  if (!$('dlg').hidden) {
+    if (e.keyCode === KEY_YELLOW || e.key === 'Escape') { e.preventDefault(); closeMovie(); }
+    return;
+  }
   if (!current) return;
   if (e.keyCode === KEY_GREEN) { e.preventDefault(); toggleSubMenu(); }
   else if (e.keyCode === KEY_YELLOW) { e.preventDefault(); exitMovie(); }
@@ -389,6 +430,7 @@ document.addEventListener('webkitfullscreenchange', updateFullscreenHint);
 $('btn-subs').addEventListener('click', openSubMenu);
 $('btn-exit').addEventListener('click', exitMovie);
 $('sub-close').addEventListener('click', closeSubMenu);
+$('fs-btn').addEventListener('click', toggleFullscreen);
 $('refresh').addEventListener('click', async () => {
   await fetch('/api/rescan', { method: 'POST' }).catch(() => {});
   loadMovies();

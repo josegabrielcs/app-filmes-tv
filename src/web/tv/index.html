@@ -4,22 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Filmes</title>
+<link rel="stylesheet" href="/shared/theme.css">
 <link rel="stylesheet" href="/tv/tv.css">
 </head>
 <body>
 <div id="conn" class="conn" hidden>Sem conexão com o notebook… tentando de novo</div>
 
-<section id="list-screen">
-  <header class="list-header">
+<section id="list-screen" class="theme">
+  <header class="theme-head">
     <h1>Filmes</h1>
-    <div class="list-actions">
-      <span id="fs-hint" class="muted" hidden>Azul: tela cheia</span>
-      <button id="refresh" class="small">Atualizar lista</button>
+    <div class="theme-actions">
+      <button id="refresh" class="pill">Atualizar lista</button>
+      <button id="fs-btn" class="pill" hidden><span class="key blue"></span><span id="fs-label">Tela cheia</span></button>
     </div>
   </header>
-  <p id="list-empty" class="muted" hidden>Nenhum filme encontrado nas pastas do notebook.</p>
-  <ul id="movies"></ul>
+  <p id="list-empty" class="empty" hidden>Nenhum filme encontrado. Confira se o pendrive está conectado e clique em Atualizar lista.</p>
+  <ul id="movies" class="grid"></ul>
 </section>
+
+<div id="dlg" class="dlg theme" hidden><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
 
 <section id="movie-screen" hidden>
   <video id="video" controls preload="auto"></video>
