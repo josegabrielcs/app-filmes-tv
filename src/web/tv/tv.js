@@ -924,8 +924,10 @@ document.addEventListener('keyup', e => {
   }
   if (!onList()) return;
   resolveSel();
-  if (k === KEY_FORWARD) select(sel < 0 ? 0 : sel + 1);
-  else if (k === KEY_REWIND) select(sel < 0 ? 0 : sel - 1);
+  // Dá a volta: do último, ⏩ vai para o primeiro; do primeiro, ⏪ vai para o último.
+  const n = cards().length;
+  if (k === KEY_FORWARD) select(sel < 0 ? 0 : (sel + 1) % n);
+  else if (k === KEY_REWIND) select(sel < 0 ? 0 : (sel - 1 + n) % n);
   else if (k === KEY_PLAY) openSelected();
 });
 
