@@ -1,5 +1,6 @@
 // Controle pelo celular.
 import { formatTime } from '/shared/cues.js';
+import { cardHtml, posterHtml, metaHtml } from '/shared/grid.js';
 
 const $ = id => document.getElementById(id);
 
@@ -10,6 +11,7 @@ let movies = [];
 let dragging = false;
 let offset = 0; // atraso local: dois toques rápidos somam antes de o state voltar
 const subtitleCache = new Map(); // movieId → SubtitleOption[]
+let reloadWhenClosed = false; // capas chegaram com o painel aberto
 
 // ---------- Conexão ----------
 
@@ -23,6 +25,7 @@ function connect() {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
     if (msg.type === 'state') onState(msg.state);
+    else if (msg.type === 'library') onLibraryChanged();
   };
   ws.onclose = () => {
     $('conn').hidden = false;
@@ -137,6 +140,7 @@ seek.addEventListener('change', () => {
 // ---------- Lista ----------
 
 async function loadMovies() {
+  reloadWhenClosed = false;
   try {
     movies = await (await fetch('/api/movies')).json();
   } catch {
@@ -150,25 +154,21 @@ const fold = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 function renderMovies() {
   const q = fold($('search').value.trim());
   const shown = movies.filter(m => !q || fold(m.title).includes(q));
-  const ul = $('movies');
-  ul.textContent = '';
   $('empty').hidden = shown.length > 0;
-  $('empty').textContent = movies.length ? 'Nenhum filme com esse nome.' : 'Nenhum filme encontrado nas pastas do notebook.';
-  for (const movie of shown) {
-    const li = document.createElement('li');
-    const b = document.createElement('button');
-    b.textContent = movie.title;
-    const pos = movie.progress && movie.progress.position > 0 ? movie.progress.position : 0;
-    if (pos) {
-      const p = document.createElement('span');
-      p.className = 'progress';
-      p.textContent = 'Continuar de ' + formatTime(pos);
-      b.appendChild(p);
-    }
-    b.addEventListener('click', () => openSheet(movie));
-    li.appendChild(b);
-    ul.appendChild(li);
-  }
+  $('empty').textContent = movies.length
+    ? 'Nenhum filme com esse nome.'
+    : 'Nenhum filme encontrado. Confira se o pendrive está conectado e toque em ↻.';
+  $('movies').innerHTML = shown.map(m => cardHtml(m, movies.indexOf(m))).join('');
+}
+
+$('movies').addEventListener('click', e => {
+  const card = e.target.closest('.card');
+  if (card) openSheet(movies[Number(card.dataset.i)]);
+});
+
+function onLibraryChanged() {
+  if (!$('sheet').hidden) { reloadWhenClosed = true; return; }
+  loadMovies();
 }
 
 $('search').addEventListener('input', renderMovies);
@@ -181,7 +181,9 @@ $('refresh').addEventListener('click', async () => {
 // ---------- Folha de escolha ----------
 
 async function openSheet(movie) {
+  $('sheet-art').innerHTML = posterHtml(movie);
   $('sheet-title').textContent = movie.title;
+  $('sheet-meta').innerHTML = metaHtml(movie);
   const subsEl = $('sheet-subs');
   subsEl.textContent = 'Carregando legendas…';
   const actions = $('sheet-actions');
@@ -232,6 +234,7 @@ async function openSheet(movie) {
 
 function closeSheet() {
   $('sheet').hidden = true;
+  if (reloadWhenClosed) loadMovies();
 }
 $('sheet-cancel').addEventListener('click', closeSheet);
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });

@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#111111">
+<meta name="theme-color" content="#23282e">
 <title>Controle dos filmes</title>
+<link rel="stylesheet" href="/shared/theme.css">
 <link rel="stylesheet" href="/remote.css">
 </head>
 <body>
@@ -34,24 +35,30 @@
   <button id="stop" class="danger wide">Parar</button>
 </section>
 
-<section class="library">
+<section class="library theme">
   <div class="list-head">
     <input id="search" type="search" placeholder="Buscar filme" autocomplete="off">
     <button id="refresh" aria-label="Atualizar lista">↻</button>
   </div>
-  <p id="empty" class="muted" hidden></p>
-  <ul id="movies"></ul>
+  <p id="empty" class="empty" hidden></p>
+  <ul id="movies" class="grid"></ul>
 </section>
 
-<div id="sheet" class="sheet" hidden>
+<div id="sheet" class="sheet theme" hidden>
   <div class="sheet-body">
-    <h2 id="sheet-title"></h2>
+    <div class="sheet-head">
+      <div id="sheet-art" class="sheet-art"></div>
+      <div>
+        <h2 id="sheet-title"></h2>
+        <div id="sheet-meta"></div>
+      </div>
+    </div>
     <fieldset>
       <legend>Legenda</legend>
       <div id="sheet-subs" class="subs"></div>
     </fieldset>
     <div id="sheet-actions" class="actions"></div>
-    <button id="sheet-cancel" class="wide">Cancelar</button>
+    <button id="sheet-cancel" class="wide close">Fechar</button>
   </div>
 </div>
 

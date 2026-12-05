@@ -1,8 +1,10 @@
 * { box-sizing: border-box; }
 :root { color-scheme: dark; }
+/* A grade e o painel usam /shared/theme.css; a unidade aqui é em px. */
+:root { --u: 4.4px; --cols: 3; }
 body {
   margin: 0;
-  background: #111;
+  background: var(--bg);
   color: #eee;
   font: 17px/1.4 system-ui, sans-serif;
   padding: 12px 16px calc(24px + env(safe-area-inset-bottom));
@@ -51,23 +53,33 @@ select, input[type=search] {
 #off-value { min-width: 70px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
 
 /* ---------- Lista ---------- */
-.list-head { display: flex; gap: 10px; margin-bottom: 12px; }
-#movies { list-style: none; margin: 0; padding: 0; }
-#movies li { margin-bottom: 8px; }
-#movies button { width: 100%; text-align: left; padding: 12px 14px; word-break: break-word; }
-#movies .progress { display: block; font-size: 14px; color: #8fb3ff; margin-top: 2px; }
+.list-head { display: flex; gap: 10px; margin-bottom: 16px; }
+.list-head input[type=search], .list-head button { background: var(--panel); border-color: var(--panel2); }
+.card, .card:active { min-height: 0; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.empty { font-size: 16px; }
+.library.theme, .sheet.theme { background: none; font: 17px/1.4 system-ui, sans-serif; }
 
 /* ---------- Folha de escolha ---------- */
 .sheet { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: flex-end; z-index: 5; }
 .sheet-body {
   width: 100%; max-height: 90vh; overflow-y: auto;
-  background: #1b1b1b; border-radius: 16px 16px 0 0;
-  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  background: var(--panel); background: linear-gradient(180deg, var(--panel2), var(--panel));
+  border-radius: 16px 16px 0 0;
+  padding: 18px 16px calc(16px + env(safe-area-inset-bottom));
 }
-.sheet h2 { margin: 0 0 12px; font-size: 19px; word-break: break-word; }
-fieldset { border: 1px solid #333; border-radius: 10px; margin: 0 0 14px; padding: 6px 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-body { animation: sheet-in .18s ease-out; }
+  @keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }
+}
+.sheet-head { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center; margin-bottom: 16px; }
+.sheet-art .art { border-radius: 8px; }
+.sheet h2 { margin: 0; font: 800 28px/1.02 var(--display); letter-spacing: .01em; color: var(--ink); word-break: break-word; }
+.sheet .meta { justify-content: flex-start; gap: 18px; font-size: 15px; margin-top: 6px; }
+fieldset { border: 1px solid var(--panel2); border-radius: 10px; margin: 0 0 14px; padding: 6px 10px; }
 legend { color: #bbb; padding: 0 4px; }
 .subs label { display: flex; align-items: center; gap: 10px; min-height: 48px; word-break: break-word; }
 .subs input { width: 22px; height: 22px; flex: none; }
 .actions { display: grid; gap: 10px; margin-bottom: 10px; }
-.actions button { min-height: 56px; }
+.actions button { min-height: 56px; font: 700 20px/1.1 var(--text); text-align: left; padding: 10px 16px; border: 2px solid var(--ink); background: none; color: var(--ink); }
+.actions button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+#sheet-cancel { font: 700 18px/1.1 var(--text); color: var(--mute); background: none; border-color: transparent; }
