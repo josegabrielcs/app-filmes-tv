@@ -82,7 +82,7 @@ Protótipo de referência (visual final): https://claude.ai/artifact/JAVioRib3zk
 | Foco | `#62a0ea` | moldura, nome focado, barra de progresso |
 | Teclas | azul `#3b7bf0`, amarelo `#f5c400` | bolinhas dos atalhos |
 
-- **Fonte:** Big Shoulders Display (nomes e títulos, 700/800) e Big Shoulders Text (o resto, 500/700). Os arquivos `woff2` ficam **dentro do app** (`src/web/shared/fonts/`, com a licença OFL), sem depender da internet.
+- **Fonte:** Big Shoulders Display (nomes e títulos, 700/800) e Big Shoulders Text (o resto, 500/700). Os arquivos da fonte (`.ttf` variáveis, com cache de 1 ano) ficam **dentro do app** (`src/web/shared/fonts/`, com a licença OFL), sem depender da internet.
 - **Compatível com o navegador da TV (Chrome 94):** sem `color-mix`, sem `:has()` e sem recursos de CSS mais novos que isso. O protótipo final já segue essa regra.
 - Tamanhos em `vh` na TV, como hoje, para escalar com a tela.
 

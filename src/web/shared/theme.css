@@ -1,0 +1,112 @@
+/* Visual "Sala de projeção": tela de escolher filme da TV e do celular.
+   Compatível com o navegador da TV (Chrome 94): sem color-mix, :has, @container, nesting, dvh.
+   Tamanhos em múltiplos de --u (1vh na TV; px no celular). */
+
+@font-face {
+  font-family: 'Big Shoulders Display';
+  src: url('/shared/fonts/big-shoulders-display.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Big Shoulders Text';
+  src: url('/shared/fonts/big-shoulders-text.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --u: 1vh;
+  --cols: 5;
+  --bg: #23282e;
+  --panel: #323a43;
+  --panel2: #3a434d;
+  --ink: #f2f4f5;
+  --mute: #9aa5b0;
+  --focus: #62a0ea;
+  --k-blue: #3b7bf0;
+  --k-yellow: #f5c400;
+  --display: 'Big Shoulders Display', Impact, 'Arial Narrow', sans-serif;
+  --text: 'Big Shoulders Text', 'Arial Narrow', sans-serif;
+}
+
+.theme {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--text);
+  font-weight: 500;
+}
+
+.theme-head { display: flex; align-items: baseline; justify-content: space-between; gap: calc(2 * var(--u)); flex-wrap: wrap; margin-bottom: calc(3.5 * var(--u)); }
+.theme-head h1 { font: 800 calc(7.5 * var(--u))/1 var(--display); letter-spacing: .01em; margin: 0; }
+.theme-actions { display: flex; align-items: center; gap: calc(1.6 * var(--u)); }
+
+/* Botões discretos do cabeçalho ("Atualizar lista", "Tela cheia") */
+.pill {
+  font: 500 calc(2.7 * var(--u))/1.2 var(--text);
+  color: var(--mute);
+  background: none;
+  border: calc(.3 * var(--u)) solid var(--panel2);
+  border-radius: 999px;
+  padding: calc(.9 * var(--u)) calc(2.4 * var(--u));
+  cursor: pointer;
+}
+.pill:hover, .pill:focus { color: var(--ink); border-color: var(--focus); outline: none; }
+
+/* Bolinha com a cor da tecla do controle */
+.key { display: inline-block; width: calc(2 * var(--u)); height: calc(2 * var(--u)); border-radius: 50%; margin-right: calc(1.1 * var(--u)); vertical-align: calc(-.25 * var(--u)); box-shadow: 0 0 0 calc(.3 * var(--u)) rgba(0, 0, 0, .35); }
+.key.blue { background: var(--k-blue); }
+.key.yellow { background: var(--k-yellow); }
+
+/* ---------- Grade ---------- */
+.grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: calc(4.5 * var(--u)) calc(2.2 * var(--u)); list-style: none; margin: 0; padding: 0; }
+.card { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.card:focus { outline: none; }
+.art { display: block; position: relative; padding-top: 150%; border-radius: calc(.8 * var(--u)); overflow: hidden; background: var(--panel); }
+.art img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.card:hover .art, .card:focus .art { outline: calc(.7 * var(--u)) solid var(--focus); outline-offset: calc(.5 * var(--u)); }
+.name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: calc(1.5 * var(--u)); font: 700 calc(3.6 * var(--u))/1.08 var(--display); letter-spacing: .01em; }
+.card:hover .name, .card:focus .name { color: var(--focus); }
+.meta { display: flex; justify-content: space-between; margin-top: calc(.7 * var(--u)); color: var(--mute); font-size: calc(2.7 * var(--u)); font-variant-numeric: tabular-nums; }
+.bar { position: absolute; left: 0; right: 0; bottom: 0; height: calc(1 * var(--u)); background: rgba(0, 0, 0, .45); }
+.bar i { display: block; height: 100%; background: var(--focus); }
+
+/* Capa desenhada: placa de letreiro quando não há capa do TMDB */
+.drawn {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+  padding: 10%;
+  background: radial-gradient(circle at 50% 18%, var(--panel2), var(--panel) 62%);
+  box-shadow: inset 0 0 0 calc(.5 * var(--u)) var(--bg), inset 0 0 0 calc(.8 * var(--u)) rgba(98, 160, 234, .35);
+}
+.drawn span { font: 800 calc(4.4 * var(--u))/1.02 var(--display); letter-spacing: .01em; overflow-wrap: anywhere; }
+.drawn em { font-style: normal; color: var(--mute); font-size: calc(2.4 * var(--u)); margin-top: calc(1.2 * var(--u)); }
+
+.empty { color: var(--mute); font-size: calc(3 * var(--u)); max-width: 40em; }
+
+/* ---------- Popup do filme ---------- */
+.dlg { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(0, 0, 0, .72); display: flex; align-items: center; justify-content: center; padding: calc(4 * var(--u)) 5vw; }
+.box {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: calc(5 * var(--u)); align-items: center;
+  width: 100%; max-width: calc(124 * var(--u));
+  border-radius: calc(2 * var(--u)); padding: calc(5 * var(--u)) calc(6 * var(--u));
+  background: var(--panel);
+  background: linear-gradient(180deg, var(--panel2), var(--panel));
+  box-shadow: inset 0 0 0 calc(.3 * var(--u)) rgba(98, 160, 234, .25);
+}
+.box .art { width: calc(36 * var(--u)); padding-top: 0; height: calc(54 * var(--u)); }
+.box h2 { font: 800 calc(6.6 * var(--u))/1.02 var(--display); letter-spacing: .01em; margin: 0; }
+.box .meta { justify-content: flex-start; gap: calc(4 * var(--u)); font-size: calc(3.2 * var(--u)); margin: calc(1.6 * var(--u)) 0 calc(4 * var(--u)); }
+.acts { display: flex; flex-direction: column; gap: calc(1.8 * var(--u)); max-width: calc(58 * var(--u)); }
+.acts button {
+  font: 700 calc(3.6 * var(--u))/1.1 var(--text); text-align: left;
+  padding: calc(2 * var(--u)) calc(3 * var(--u)); border-radius: calc(1.2 * var(--u));
+  border: calc(.4 * var(--u)) solid var(--ink); background: var(--ink); color: var(--bg); cursor: pointer;
+}
+.acts button.sec { background: none; color: var(--ink); }
+.acts button.close { background: none; color: var(--mute); border-color: transparent; }
+.acts button:hover, .acts button:focus { outline: calc(.6 * var(--u)) solid var(--focus); outline-offset: calc(.4 * var(--u)); }
+@media (prefers-reduced-motion: no-preference) {
+  .box { animation: box-in .16s ease-out; }
+  @keyframes box-in { from { transform: translateY(calc(2 * var(--u))) scale(.98); opacity: 0; } }
+}
