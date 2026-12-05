@@ -1,6 +1,6 @@
 # Capas de filme: design
 
-**Data:** 2026-12-04 · **Status:** aprovado em conversa, aguardando revisão deste documento
+**Data:** 2026-12-04 · **Status:** aprovado pelo usuário em 2026-12-04
 
 ## Objetivo
 
