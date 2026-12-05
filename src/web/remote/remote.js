@@ -29,6 +29,8 @@ function connect() {
   };
   ws.onclose = () => {
     $('conn').hidden = false;
+    // Sem o notebook, não dá para saber da TV: mostra "não conectada" e apaga os botões de assistir.
+    if (state) { state = { ...state, tvConnected: false }; renderTvStatus(); renderSheetTv(); }
     setTimeout(connect, 2000);
   };
 }
@@ -198,7 +200,7 @@ $('now-sub').addEventListener('change', e => {
   command({ type: 'setSubtitle', subtitleId: e.target.value || null });
 });
 
-// Painel de legenda e atraso: os dois botões abrem o mesmo painel.
+// Painel de legenda e atraso: aberto pela caixa da legenda.
 function closeNowSheet() { $('now-sheet').hidden = true; }
 $('open-sub').addEventListener('click', () => { $('now-sheet').hidden = false; });
 $('now-sheet-close').addEventListener('click', closeNowSheet);
@@ -333,7 +335,7 @@ function closeSheet() {
 }
 $('sheet-cancel').addEventListener('click', closeSheet);
 
-// Endereço para a TV: a qualquer hora, pelo botão ao lado da busca.
+// Endereço para a TV: a qualquer hora, pela faixa da TV embaixo.
 function closeAddr() { $('addr-sheet').hidden = true; }
 $('open-addr').addEventListener('click', () => {
   $('addr-sheet').hidden = false;

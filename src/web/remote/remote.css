@@ -105,7 +105,8 @@ body.playing .now { margin-bottom: 0; }
    354px = barra de tempo, botões, legenda e a faixa da TV embaixo. */
 body.playing .hero { height: clamp(170px, calc(100vh - 354px - env(safe-area-inset-bottom)), 400px);
   height: clamp(170px, calc(100dvh - 354px - env(safe-area-inset-bottom)), 400px); }
-body.playing .hero.no-art { height: clamp(170px, calc(100dvh - 354px - env(safe-area-inset-bottom)), 260px); }
+body.playing .hero.no-art { height: clamp(170px, calc(100vh - 354px - env(safe-area-inset-bottom)), 260px);
+  height: clamp(170px, calc(100dvh - 354px - env(safe-area-inset-bottom)), 260px); }
 body.playing .library, body.playing .dock-row { display: none; }
 .lib-title { margin: 4px 0 16px; font: 800 40px/1 var(--display); color: var(--ink); }
 
