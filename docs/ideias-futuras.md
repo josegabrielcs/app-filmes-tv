@@ -31,16 +31,16 @@ Fatos que limitam as opções:
 | Ideia | Esforço | Observação |
 |---|---|---|
 | Capas e sinopses (TMDB) | baixo a médio | **Feito em 2026-12-04** (capas, ano e duração; sem sinopse, por escolha). |
-| Seções "Continuar assistindo" e "Assistidos" | baixo | Usa a posição que o app já guarda. |
+| Seções "Continuar assistindo" e "Assistidos" | baixo | Usa a posição que o app já guarda. Em 2026-12-05 o usuário guardou a ideia para o celular: uma faixa "Continuar assistindo" que rola para o lado, no topo da grade, com os filmes começados e a barra de progresso (opção A do quadro "Tela inicial do celular — opções de design"). A grade continua em ordem alfabética embaixo. |
 | Ligar sozinho ao conectar o pendrive | baixo | Hoje liga pelo ícone. |
 | Séries: temporadas e "próximo episódio" | médio | Só vale se forem assistidas séries. |
 | Enviar filmes pelo celular | médio | Para o pendrive ou para uma pasta do notebook. |
-| Escolher a faixa de áudio | médio | Precisa de teste no navegador da TV. |
+| Escolher a faixa de áudio | médio | Precisa de teste no navegador da TV. Guardada de novo em 2026-12-05: para filmes com mais de um idioma (dublado e original), trocar o áudio no mesmo painel da legenda, na TV e no celular. Primeiro um teste para ver se o navegador da TV deixa trocar a faixa. |
 | Converter na hora o que a TV não toca (`.avi` etc.) | alto | ffmpeg, pesa no processador. |
 | Legendas em imagem (PGS) | alto | Exige converter a imagem em texto ou desenhar por cima do vídeo. |
 | Ler antes as legendas embutidas (MKV) | baixo | **Feito em 2026-12-05.** Ao achar um MKV novo, ler as legendas em segundo plano (um filme por vez, sem filme tocando): na hora de assistir, aparecem na hora. Conversa de 2026-12-05. |
 | Legendas embutidas "como o VLC" | alto | **Resolvido de outro jeito em 2026-12-05:** o índice do MKV aponta cada fala, e o servidor lê só elas (segundos). |
-| Pulos de 10 s sem travar | médio | Em 2026-12-05 o usuário sentiu travadas (como um pause) ao pular com ⏪⏩ do controle no La bola negra: x265 com imagem completa só a cada 10 s, a TV decodifica até 10 s a cada pulo. Ideia: o servidor manda as posições das imagens completas (Cues do MKV) e o pulo cai numa delas. Esperando o usuário ver se continua acontecendo. Dúvida: as teclas ⏪⏩ no filme são do navegador. |
+| Pulos de 10 s sem travar | médio | Em 2026-12-05 o usuário sentiu travadas (como um pause) ao pular com ⏪⏩ do controle no La bola negra: x265 com imagem completa só a cada 10 s, a TV decodifica até 10 s a cada pulo. Ideia: o servidor manda as posições das imagens completas (Cues do MKV) e o pulo cai numa delas. Esperando o usuário ver se continua acontecendo. Dúvida: as teclas ⏪⏩ no filme são do navegador. Guardada de novo em 2026-12-05 (vale também para os botões de 10 s do celular). |
 | (ideia original) Legendas "como o VLC" | alto | Tirar as falas dos mesmos pedaços do MKV que o notebook já manda para a TV, sem ler o arquivo de novo. Exige ler o formato MKV no servidor. |
 
 ## Notas de rede (dúvidas já respondidas)
