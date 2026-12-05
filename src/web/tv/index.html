@@ -30,18 +30,27 @@
 <div id="dlg" class="dlg theme" hidden><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
 
 <section id="movie-screen" hidden>
-  <video id="video" controls preload="auto"></video>
+  <video id="video" preload="auto"></video>
   <div id="subtitle" class="subtitle"></div>
-  <div id="paused-bar" class="paused-bar" hidden>
-    <span id="paused-time"></span>
-    <span class="hint">Vermelho: legendas · Amarelo ou ⏹: sair · Info: tempo · Azul: tela cheia</span>
-    <button id="btn-subs" class="small">Legendas</button>
-    <button id="btn-exit" class="small">Sair do filme</button>
+  <!-- Faixa de baixo: com o filme pausado (por cima do quadro pausado) ou por 5 s ao apertar o Info -->
+  <div id="paused-bar" class="pbar" hidden>
+    <div class="pbar-in">
+      <span class="pbar-state"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>Pausado</span>
+      <h2 id="pbar-title"></h2>
+      <div id="pbar-track" class="pbar-track"><i id="pbar-fill"></i></div>
+      <div class="pbar-time"><span id="paused-time"></span><span id="pbar-left"></span></div>
+      <div class="pbar-keys">
+        <button id="btn-play" class="pkey"><span class="key green"></span>Tocar</button>
+        <button id="btn-subs" class="pkey"><span class="key red"></span>Legendas</button>
+        <button id="btn-exit" class="pkey"><span class="key yellow"></span>Sair do filme</button>
+        <button id="btn-fs" class="pkey"><span class="key blue"></span><span id="pbar-fs">Tela cheia</span></button>
+      </div>
+    </div>
   </div>
   <div id="sub-menu" class="sub-menu" hidden>
     <h2>Legenda</h2>
     <ul id="sub-options"></ul>
-    <button id="sub-close" class="small">Fechar</button>
+    <button id="sub-close" class="pkey"><span class="key red"></span>Fechar</button>
   </div>
   <div id="toast" class="toast" hidden></div>
 </section>

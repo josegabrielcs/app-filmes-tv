@@ -9,18 +9,9 @@ body {
 }
 [hidden] { display: none !important; }
 
-/* Botões da tela do filme (a lista usa o visual de /shared/theme.css). */
-#movie-screen button {
-  font: inherit;
-  color: #fff;
-  background: #2a2a2a;
-  border: 0.4vh solid #444;
-  border-radius: 1vh;
-  padding: 1.6vh 3vh;
-  cursor: pointer;
-}
-#movie-screen button:hover, #movie-screen button:focus { background: #3d5a99; border-color: #fc0; outline: none; }
-#movie-screen button.small { font-size: 3vh; padding: 1vh 2.2vh; }
+/* Botões da tela do filme: visual "Sala de projeção" (cores e fontes de /shared/theme.css). */
+#movie-screen { font-family: var(--text); }
+#movie-screen button { font: inherit; color: var(--ink); cursor: pointer; }
 .muted { color: #999; }
 
 /* ---------- Lista ---------- */
@@ -44,33 +35,56 @@ body {
     -0.25vh -0.25vh 0 #000, 0.25vh -0.25vh 0 #000, -0.25vh 0.25vh 0 #000, 0.25vh 0.25vh 0 #000,
     0 0 0.6vh #000;
 }
-.paused-bar {
-  position: absolute;
-  top: 3vh; left: 3vw; right: 3vw;
-  display: flex; align-items: center; gap: 2vw;
-  background: rgba(0, 0, 0, 0.7);
-  padding: 1.5vh 2vw;
-  border-radius: 1vh;
-  font-size: 3.2vh;
+.pbar {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 22vh 5vw 6vh;
+  background: linear-gradient(180deg, rgba(23, 27, 31, 0) 0%, rgba(23, 27, 31, .82) 45%, rgba(23, 27, 31, .96) 100%);
+  color: var(--ink);
 }
-.paused-bar .hint { flex: 1; color: #bbb; }
+.pbar-in { display: flex; flex-direction: column; gap: 2vh; }
+.pbar-state { display: flex; align-items: center; gap: 1.2vh; font-size: 3vh; color: var(--focus); }
+.pbar-state svg { width: 3vh; height: 3vh; fill: var(--focus); }
+.pbar h2 { margin: 0; font: 800 8.4vh/.95 var(--display); letter-spacing: .01em; }
+.pbar-track { height: 1.1vh; border-radius: .6vh; background: rgba(242, 244, 245, .22); overflow: hidden; margin-top: 1vh; cursor: pointer; }
+.pbar-track i { display: block; height: 100%; width: 0; background: var(--focus); }
+.pbar-time { display: flex; justify-content: space-between; font-size: 3vh; color: var(--mute); font-variant-numeric: tabular-nums; }
+#paused-time { color: var(--ink); }
+.pbar-keys { display: flex; gap: 1.6vh; margin-top: .6vh; }
+#movie-screen .pkey {
+  display: flex; align-items: center; gap: 0;
+  padding: 1.2vh 2.4vh; border-radius: 999px;
+  border: .3vh solid rgba(242, 244, 245, .22); background: rgba(35, 40, 46, .75);
+  font: 600 2.8vh/1.1 var(--text);
+}
+#movie-screen .pkey:focus { outline: none; }
+#movie-screen .pkey:hover, #movie-screen .pkey:focus-visible { border-color: var(--focus); }
+/* Info com o filme tocando: só nome e tempo, sem as teclas */
+.pbar.peek .pbar-state, .pbar.peek .pbar-keys { display: none; }
 .sub-menu {
   position: absolute;
-  top: 8vh; left: 20vw; right: 20vw;
+  top: 8vh; left: 25vw; right: 25vw;
   max-height: 84vh; overflow-y: auto;
-  background: rgba(20, 20, 20, 0.95);
-  border: 0.4vh solid #444;
-  border-radius: 1.5vh;
-  padding: 3vh;
+  background: var(--panel); background: linear-gradient(180deg, var(--panel2), var(--panel));
+  box-shadow: inset 0 0 0 .3vh rgba(98, 160, 234, .25);
+  border-radius: 2vh;
+  padding: 4vh;
+  color: var(--ink);
 }
-.sub-menu h2 { margin: 0 0 2vh; font-size: 4.5vh; }
-.sub-menu ul { list-style: none; margin: 0 0 2vh; padding: 0; }
+.sub-menu h2 { margin: 0 0 2.4vh; font: 800 6vh/1 var(--display); }
+.sub-menu ul { list-style: none; margin: 0 0 2.4vh; padding: 0; }
 .sub-menu li { margin-bottom: 1.2vh; }
-.sub-menu li button { width: 100%; text-align: left; font-size: 3.4vh; }
-.sub-menu li button.current { border-color: #4c4; }
+#movie-screen .sub-menu li button {
+  width: 100%; text-align: left; font: 600 3.2vh/1.2 var(--text);
+  padding: 1.6vh 2.4vh; border-radius: 1.2vh; border: .4vh solid var(--panel2); background: none;
+}
+#movie-screen .sub-menu li button.current { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+#movie-screen .sub-menu li button:focus { outline: none; }
+#movie-screen .sub-menu li button:hover { outline: .5vh solid var(--focus); outline-offset: .3vh; }
 .toast {
-  position: absolute; top: 3vh; right: 3vw;
-  background: rgba(0, 0, 0, 0.75); padding: 1vh 2vw; border-radius: 1vh; font-size: 3.2vh;
+  position: absolute; top: 4vh; right: 4vw;
+  background: rgba(35, 40, 46, .92); color: var(--ink);
+  padding: 1.4vh 2.6vh; border-radius: 999px;
+  font: 600 3vh/1.2 var(--text);
 }
 .conn {
   position: fixed; top: 0; left: 0; right: 0; z-index: 10;

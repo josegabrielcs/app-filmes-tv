@@ -252,7 +252,7 @@ function isFullscreen() {
 function updateFullscreenHint() {
   const el = document.documentElement;
   $('fs-btn').hidden = !(el.requestFullscreen || el.webkitRequestFullscreen);
-  $('fs-label').textContent = isFullscreen() ? 'Sair da tela cheia' : 'Tela cheia';
+  $('fs-label').textContent = $('pbar-fs').textContent = isFullscreen() ? 'Sair da tela cheia' : 'Tela cheia';
 }
 
 /** onFail: chamado se o navegador recusar (sem gesto do usuário na TV). */
@@ -386,13 +386,28 @@ video.addEventListener('error', () => {
 });
 setInterval(() => { if (current && !video.paused) sendStatus(); }, STATUS_EVERY_MS);
 
+let peekUntil = 0;
+let peekTimer = 0;
+
+/** Faixa de baixo: aparece com o filme pausado, ou por 5 s (só nome e tempo) ao apertar o Info. */
 function updatePausedBar() {
-  const show = !!current && video.paused;
-  $('paused-bar').hidden = !show;
-  if (show) {
-    $('paused-time').textContent = 'Pausado · ' + formatTime(video.currentTime) + ' / ' + formatTime(video.duration);
-  }
+  const paused = !!current && video.paused;
+  const peek = !!current && !paused && Date.now() < peekUntil;
+  const bar = $('paused-bar');
+  bar.hidden = !(paused || peek);
+  bar.classList.toggle('peek', peek);
+  subtitleEl.style.visibility = bar.hidden ? '' : 'hidden'; // a legenda ficaria por baixo da faixa
+  if (bar.hidden) return;
+  const m = movies.filter(x => x.id === current.movieId)[0];
+  $('pbar-title').textContent = m ? m.title : '';
+  const dur = isFinite(video.duration) ? video.duration : 0;
+  const pos = video.currentTime;
+  $('pbar-fill').style.width = (dur ? Math.min(100, pos / dur * 100) : 0) + '%';
+  $('paused-time').textContent = formatTime(pos) + (dur ? ' de ' + formatTime(dur) : '');
+  const left = dur ? formatDuration(dur - pos) : '';
+  $('pbar-left').textContent = left ? 'faltam ' + left : '';
 }
+video.addEventListener('timeupdate', () => { if (!$('paused-bar').hidden) updatePausedBar(); });
 
 // ---------- Legendas ----------
 
@@ -476,14 +491,13 @@ function toggleSubMenu() {
   if ($('sub-menu').hidden) openSubMenu(); else closeSubMenu();
 }
 
-/** Info no filme: nome, tempo e quanto falta. */
+/** Info no filme: mostra a faixa de baixo (nome e tempo) por 5 s. */
 function showTime() {
   if (!current) return;
-  const m = movies.filter(x => x.id === current.movieId)[0];
-  const dur = isFinite(video.duration) ? video.duration : 0;
-  const left = dur ? formatDuration(dur - video.currentTime) : '';
-  toast((m ? m.title + ' · ' : '') + formatTime(video.currentTime) + (dur ? ' de ' + formatTime(dur) : '') +
-    (left ? ' · faltam ' + left : ''), 5000);
+  peekUntil = Date.now() + 5000;
+  updatePausedBar();
+  clearTimeout(peekTimer);
+  peekTimer = setTimeout(updatePausedBar, 5100);
 }
 
 function toast(text, ms) {
@@ -549,6 +563,15 @@ document.addEventListener('keyup', e => {
 document.addEventListener('fullscreenchange', updateFullscreenHint);
 document.addEventListener('webkitfullscreenchange', updateFullscreenHint);
 $('btn-subs').addEventListener('click', openSubMenu);
+$('btn-play').addEventListener('click', () => playVideo());
+$('btn-fs').addEventListener('click', toggleFullscreen);
+// Sem os controles nativos: clicar no vídeo toca/pausa, e clicar na barra pula para aquele ponto.
+video.addEventListener('click', () => { if (!current) return; if (video.paused) playVideo(); else video.pause(); });
+$('pbar-track').addEventListener('click', e => {
+  const r = $('pbar-track').getBoundingClientRect();
+  if (!current || !isFinite(video.duration) || !r.width) return;
+  video.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * video.duration;
+});
 $('btn-exit').addEventListener('click', exitMovie);
 $('sub-close').addEventListener('click', closeSubMenu);
 $('fs-btn').addEventListener('click', toggleFullscreen);
