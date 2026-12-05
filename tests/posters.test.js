@@ -80,7 +80,24 @@ test('sem chave: não usa a rede e grava só a duração', async () => {
   await t.service.idle();
   assert.equal(f.calls.length, 0);
   assert.deepEqual(t.service.info(m), { duration: 5940, poster: null });
-  assert.equal(t.store.get(metaKey('The Invite', 2026)).status, 'nao-achado');
+  assert.equal(t.store.get(metaKey('The Invite', 2026)).status, 'sem-chave');
+  t.service.enqueue([m]);
+  await t.service.idle();
+  assert.equal(f.calls.length, 0, 'sem chave continua sem buscar');
+});
+
+test('chave configurada depois: busca os filmes vistos sem chave', async () => {
+  const f = fakeFetch(happyRoutes());
+  const t = await setup({ fetch: f, extra: { tmdbKey: null } });
+  const m = movie('X');
+  t.service.enqueue([m]);
+  await t.service.idle();
+  const comChave = new PosterService({ store: t.store, postersDir: t.postersDir, tmdbKey: KEY, pauseMs: 0, fetch: f,
+    probe: async () => 5940, resize: async (buf, dest) => fs.writeFile(dest, Buffer.from(buf)) });
+  comChave.enqueue([m]);
+  await comChave.idle();
+  assert.equal(t.store.get(metaKey('X', 2026)).status, 'ok');
+  assert.ok(comChave.info(m).poster);
 });
 
 test('caminho feliz: prefere o pôster pt-BR e reduz a imagem', async () => {

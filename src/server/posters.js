@@ -6,7 +6,7 @@ import path from 'node:path';
 import { probeDuration } from './media-info.js';
 
 /**
- * @typedef {{ status: 'ok'|'nao-achado'|'erro', duration: number|null, tmdbId?: number, poster?: string, at: number }} MetaEntry
+ * @typedef {{ status: 'ok'|'nao-achado'|'erro'|'sem-chave', duration: number|null, tmdbId?: number, poster?: string, at: number }} MetaEntry
  * @typedef {{ title: string, year: number|null, path: string }} MovieRef
  */
 
@@ -108,6 +108,8 @@ export class PosterService {
     const e = this.store.get(key);
     if (!e) return true;
     if (e.status === 'erro') return this.now() - e.at > RETRY_AFTER_MS;
+    // Filmes vistos antes de existir a chave: buscam assim que ela for configurada.
+    if (e.status === 'sem-chave') return Boolean(this.tmdbKey);
     if (e.status === 'ok') return !e.poster || !fs.existsSync(path.join(this.postersDir, e.poster));
     return false;
   }
@@ -157,7 +159,7 @@ export class PosterService {
       this.store.set(key, { duration, at: this.now(), ...entry });
       await this.store.flush().catch(err => this.log('Capas: não consegui gravar os metadados:', this.#safe(err)));
     };
-    if (!this.tmdbKey) return save({ status: 'nao-achado' });
+    if (!this.tmdbKey) return save({ status: 'sem-chave' });
 
     try {
       let results = await this.#search(movie.title, movie.year);

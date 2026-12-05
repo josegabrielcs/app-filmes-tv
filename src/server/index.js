@@ -5,6 +5,7 @@ import qrcode from 'qrcode-terminal';
 import { loadConfig } from './config.js';
 import { ProgressStore } from './progress.js';
 import { createApp } from './app.js';
+import { MetadataStore, PosterService } from './posters.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const configFile = process.argv[2] ?? 'config.json';
@@ -19,7 +20,9 @@ try {
 }
 
 const progress = await ProgressStore.open(config.dataFile);
-const { server } = await createApp({ folders: config.folders, progress, webRoot: path.join(here, '..', 'web') });
+const metadata = await MetadataStore.open(path.join(config.dataDir, 'metadata.json'));
+const posters = new PosterService({ store: metadata, postersDir: path.join(config.dataDir, 'posters'), tmdbKey: config.tmdbKey });
+const { server } = await createApp({ folders: config.folders, progress, webRoot: path.join(here, '..', 'web'), posters });
 
 server.on('error', err => {
   console.error(err.code === 'EADDRINUSE' ? `A porta ${config.port} já está em uso.` : err.message);
@@ -31,6 +34,7 @@ server.listen(config.port, () => {
   for (const list of Object.values(os.networkInterfaces()))
     for (const a of list || []) if (a.family === 'IPv4' && !a.internal) ips.push(a.address);
   console.log('Pastas:', config.folders.join(', '));
+  console.log(config.tmdbKey ? 'Capas: TMDB ligado.' : 'Capas: sem chave do TMDB (tmdbKey), usando capas desenhadas.');
   if (!ips.length) ips.push('localhost');
   for (const ip of ips) {
     console.log(`TV:      http://${ip}:${config.port}/tv`);
@@ -41,6 +45,7 @@ server.listen(config.port, () => {
 
 async function shutdown() {
   await progress.flush().catch(() => {});
+  await metadata.flush().catch(() => {});
   process.exit(0);
 }
 process.on('SIGINT', shutdown);

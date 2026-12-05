@@ -41,7 +41,7 @@ Protótipo de referência (visual final): https://claude.ai/artifact/JAVioRib3zk
   - `posters/<chave>.jpg` com as imagens;
   - `metadata.json` com ano, duração, id do TMDB e situação (`ok`, `nao-achado`, `erro`) para cada filme.
 - A **chave** de cada filme é o nome limpo + ano, e não o caminho do arquivo. Assim, se o pendrive montar em outro lugar ou o arquivo mudar de pasta, a capa continua valendo, e renomear o arquivo faz uma nova busca.
-- `nao-achado` não é buscado de novo. `erro` (sem internet, TMDB fora do ar) é tentado de novo numa varredura **pelo menos 10 minutos depois**.
+- `nao-achado` não é buscado de novo. Filmes vistos **sem chave** ficam como `sem-chave` e são buscados assim que a chave for configurada. `erro` (sem internet, TMDB fora do ar) é tentado de novo numa varredura **pelo menos 10 minutos depois**.
 - **Em segundo plano e em fila:** um filme por vez, sem segurar a resposta da lista. A TV nunca acessa a internet.
 - Ao terminar um filme, o servidor avisa os aparelhos conectados pelo WebSocket que já existe (`{type:'library'}`), e a TV e o celular recarregam a lista sozinhos.
 

@@ -13,7 +13,12 @@ const VIDEO_MIME = {
 const STATIC_MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8',
 };
+// Fontes não mudam: a TV baixa uma vez só.
+const LONG_CACHE = new Set(['.woff2', '.ttf']);
+const POSTER_RE = /^[0-9a-f]{16}\.jpg$/;
+const LIBRARY_NOTICE_MS = 1000;
 const RESCAN_AFTER_MS = 30_000;
 const FLUSH_EVERY_MS = 10_000;
 const HEARTBEAT_MS = 15_000;
@@ -81,17 +86,35 @@ function sendStatic(res, root, relPath) {
   }
   const target = stat.isDirectory() ? path.join(file, 'index.html') : file;
   if (!fs.existsSync(target)) return notFound(res);
+  const ext = path.extname(target).toLowerCase();
   res.writeHead(200, {
-    'Content-Type': STATIC_MIME[path.extname(target).toLowerCase()] || 'application/octet-stream',
-    'Cache-Control': 'no-cache',
+    'Content-Type': STATIC_MIME[ext] || 'application/octet-stream',
+    'Cache-Control': LONG_CACHE.has(ext) ? 'public, max-age=31536000, immutable' : 'no-cache',
   });
   pipeFile(res, target);
 }
 
+/** Serve uma capa já reduzida. Só aceita nomes gerados pelo PosterService (16 hex + .jpg). */
+function sendPoster(res, postersDir, name) {
+  if (!postersDir || !POSTER_RE.test(name)) return notFound(res);
+  const file = path.join(postersDir, name);
+  let stat;
+  try {
+    stat = fs.statSync(file);
+  } catch {
+    return notFound(res);
+  }
+  if (!stat.isFile()) return notFound(res);
+  // O nome muda quando a capa muda, então pode ficar em cache por muito tempo.
+  res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': stat.size, 'Cache-Control': 'public, max-age=2592000, immutable' });
+  pipeFile(res, file);
+}
+
 /**
- * @param {{ folders: string[], progress: import('./progress.js').ProgressStore, webRoot: string }} options
+ * @param {{ folders: string[], progress: import('./progress.js').ProgressStore, webRoot: string,
+ *   posters?: import('./posters.js').PosterService|null }} options
  */
-export async function createApp({ folders, progress, webRoot }) {
+export async function createApp({ folders, progress, webRoot, posters = null }) {
   let movies = [];
   let byId = new Map();
   let lastScan = 0;
@@ -100,6 +123,15 @@ export async function createApp({ folders, progress, webRoot }) {
     movies = await scanLibrary(folders);
     byId = new Map(movies.map(m => [m.id, m]));
     lastScan = Date.now();
+    posters?.enqueue(movies); // em segundo plano: não segura a resposta
+  }
+
+  function movieJson(m) {
+    const info = posters ? posters.info(m) : { duration: null, poster: null };
+    return {
+      id: m.id, title: m.title, year: m.year, duration: info.duration,
+      poster: info.poster ? '/posters/' + info.poster : null, progress: progress.get(m.id),
+    };
   }
   await rescan();
 
@@ -121,6 +153,18 @@ export async function createApp({ folders, progress, webRoot }) {
   function broadcastState() {
     for (const ws of clients) send(ws, { type: 'state', state });
   }
+
+  // Capas novas: avisa as páginas para recarregarem a lista, agrupando avisos seguidos.
+  let libraryTimer = null;
+  function noticeLibrary() {
+    if (libraryTimer) return;
+    libraryTimer = setTimeout(() => {
+      libraryTimer = null;
+      for (const ws of clients) send(ws, { type: 'library' });
+    }, LIBRARY_NOTICE_MS);
+    libraryTimer.unref?.();
+  }
+  if (posters) posters.onChange = noticeLibrary;
 
   function saveProgress(force) {
     if (!state.movieId) return;
@@ -228,7 +272,7 @@ export async function createApp({ folders, progress, webRoot }) {
     if (parts[0] === 'api') {
       if (req.method === 'GET' && parts.length === 2 && parts[1] === 'movies') {
         if (Date.now() - lastScan > RESCAN_AFTER_MS) await rescan();
-        return sendJson(res, 200, movies.map(m => ({ id: m.id, title: m.title, progress: progress.get(m.id) })));
+        return sendJson(res, 200, movies.map(movieJson));
       }
       if (req.method === 'POST' && parts.length === 2 && parts[1] === 'rescan') {
         await rescan();
@@ -262,6 +306,7 @@ export async function createApp({ folders, progress, webRoot }) {
 
     if (req.method !== 'GET' && req.method !== 'HEAD') return notFound(res);
 
+    if (parts[0] === 'posters') return sendPoster(res, posters?.postersDir, parts.length === 2 ? parts[1] : '');
     if (parts[0] === 'media' && parts.length === 2) {
       const movie = await findMovie(parts[1]);
       if (!movie) return notFound(res, 'filme não encontrado');
@@ -301,6 +346,7 @@ export async function createApp({ folders, progress, webRoot }) {
   heartbeat.unref();
   server.on('close', () => {
     clearInterval(heartbeat);
+    clearTimeout(libraryTimer);
     for (const ws of wss.clients) ws.terminate();
   });
 

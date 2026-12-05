@@ -10,7 +10,7 @@ import { movieId } from '../src/server/library.js';
 
 const BYTES = Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 256));
 
-async function setup() {
+async function setup(opts = {}) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'app-'));
   const videoPath = path.join(dir, 'Ação [2002].mp4');
   await fs.writeFile(videoPath, BYTES);
@@ -22,13 +22,14 @@ async function setup() {
   await fs.writeFile(path.join(webRoot, 'remote', 'index.html'), '<p>remote</p>');
   await fs.writeFile(path.join(dir, 'segredo.txt'), 'não');
   const progress = await ProgressStore.open(path.join(dir, 'data', 'progress.json'));
-  const app = await createApp({ folders: [dir, path.join(dir, 'nao-existe')], progress, webRoot });
+  const posters = opts.posters ? await opts.posters(dir) : undefined;
+  const app = await createApp({ folders: [dir, path.join(dir, 'nao-existe')], progress, webRoot, posters });
   await new Promise(r => app.server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${app.server.address().port}`;
   const id = movieId(videoPath);
   const clients = [];
   const t = {
-    dir, videoPath, id, base, progress, app,
+    dir, videoPath, id, base, progress, app, posters,
     async connect(role) {
       const ws = new WebSocket(base.replace('http', 'ws') + '/ws');
       ws.messages = [];
@@ -286,5 +287,90 @@ test('play de filme desconhecido é ignorado', async () => {
     const s = (await waitFor(remote, m => m.type === 'state' && m.state.movieId)).state;
     assert.equal(s.movieId, t.id);
     assert.equal(s.title, 'Ação');
+  } finally { await t.close(); }
+});
+
+// PosterService de mentira: capa pronta para todo filme, guarda o que entrou na fila.
+async function fakePosters(dir) {
+  const postersDir = path.join(dir, 'capas');
+  await fs.mkdir(postersDir);
+  await fs.writeFile(path.join(postersDir, '0123456789abcdef.jpg'), 'JPEG');
+  await fs.writeFile(path.join(postersDir, '0123456789abcdef.png'), 'PNG');
+  return {
+    postersDir,
+    queued: [],
+    onChange: () => {},
+    enqueue(movies) { this.queued.push(...movies.map(m => m.title)); },
+    info: () => ({ duration: 5940, poster: '0123456789abcdef.jpg' }),
+  };
+}
+
+test('sem serviço de capas: ano, duração e capa vazios', async () => {
+  const t = await setup();
+  try {
+    const [m] = await (await fetch(t.base + '/api/movies')).json();
+    assert.equal(m.year, 2002);
+    assert.equal(m.duration, null);
+    assert.equal(m.poster, null);
+  } finally { await t.close(); }
+});
+
+test('lista traz ano, duração e capa, e põe os filmes na fila', async () => {
+  const t = await setup({ posters: fakePosters });
+  try {
+    const [m] = await (await fetch(t.base + '/api/movies')).json();
+    assert.equal(m.title, 'Ação');
+    assert.equal(m.year, 2002);
+    assert.equal(m.duration, 5940);
+    assert.equal(m.poster, '/posters/0123456789abcdef.jpg');
+    assert.ok(t.posters.queued.includes('Ação'));
+  } finally { await t.close(); }
+});
+
+test('serve a capa com cache longo e recusa outros nomes', async () => {
+  const t = await setup({ posters: fakePosters });
+  try {
+    const ok = await fetch(t.base + '/posters/0123456789abcdef.jpg');
+    assert.equal(ok.status, 200);
+    assert.equal(ok.headers.get('content-type'), 'image/jpeg');
+    assert.match(ok.headers.get('cache-control'), /max-age=2592000/);
+    assert.equal(await ok.text(), 'JPEG');
+    for (const bad of ['/posters/0123456789abcdef.png', '/posters/abc.jpg', '/posters/..%2Fsegredo.txt',
+      '/posters/../segredo.txt', '/posters/ffffffffffffffff.jpg', '/posters/']) {
+      assert.equal((await fetch(t.base + bad)).status, 404, bad);
+    }
+  } finally { await t.close(); }
+});
+
+test('sem serviço de capas, /posters/ dá 404', async () => {
+  const t = await setup();
+  try {
+    assert.equal((await fetch(t.base + '/posters/0123456789abcdef.jpg')).status, 404);
+  } finally { await t.close(); }
+});
+
+test('capas novas viram um único aviso de lista atualizada', async () => {
+  const t = await setup({ posters: fakePosters });
+  try {
+    const ws = await t.connect('remote');
+    await waitFor(ws, m => m.type === 'state');
+    t.posters.onChange();
+    t.posters.onChange();
+    t.posters.onChange();
+    await waitFor(ws, m => m.type === 'library', 3000);
+    await new Promise(r => setTimeout(r, 1300));
+    assert.equal(ws.messages.filter(m => m.type === 'library').length, 1);
+  } finally { await t.close(); }
+});
+
+test('fontes têm cache longo', async () => {
+  const t = await setup();
+  try {
+    await fs.mkdir(path.join(t.dir, 'web', 'shared', 'fonts'), { recursive: true });
+    await fs.writeFile(path.join(t.dir, 'web', 'shared', 'fonts', 'f.woff2'), 'F');
+    const res = await fetch(t.base + '/shared/fonts/f.woff2');
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'font/woff2');
+    assert.match(res.headers.get('cache-control'), /max-age=31536000/);
   } finally { await t.close(); }
 });
