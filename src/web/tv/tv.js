@@ -470,7 +470,7 @@ function subtitleLabel(id) {
 }
 
 // Quadro de legendas. Pelo vermelho: o 1º toque abre, os seguintes trocam para a próxima legenda
-// (já aplicada) e o quadro fecha sozinho 3 s depois. Pelo clique: abre com a legenda atual sob o cursor.
+// (já aplicada) e o quadro fecha sozinho 5 s depois. Pelo clique: abre com a legenda atual sob o cursor.
 let subChoices = [];
 let subIndex = 0;
 let subCloseTimer = 0;
@@ -522,13 +522,13 @@ function chooseSubtitle(i) {
   command({ type: 'setSubtitle', subtitleId: subChoices[i].id });
 }
 
-/** Vermelho: abre o quadro; com ele aberto, passa para a próxima legenda. Fecha 3 s depois do último toque. */
+/** Vermelho: abre o quadro; com ele aberto, passa para a próxima legenda. Fecha 5 s depois do último toque. */
 async function subtitleKey() {
   if (subOpening) return;
   if ($('sub-menu').hidden) await openSubMenu();
   else if (subChoices.length) chooseSubtitle((subIndex + 1) % subChoices.length);
   clearTimeout(subCloseTimer);
-  if (!$('sub-menu').hidden) subCloseTimer = setTimeout(closeSubMenu, 3000);
+  if (!$('sub-menu').hidden) subCloseTimer = setTimeout(closeSubMenu, 5000);
 }
 
 /** Desloca o quadro para a legenda atual ficar sob o cursor, sem sair da tela. */
