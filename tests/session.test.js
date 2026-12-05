@@ -149,3 +149,13 @@ test('sincronização pela fala: comandos vão para a TV e o status traz a fala 
   s = applyCommand(s, { type: 'stop' }).state;
   assert.equal(s.sync, null);
 });
+
+test('nudgeOffset soma ao atraso atual: toques seguidos não se perdem', () => {
+  let s = playing();
+  for (let i = 0; i < 3; i++) s = applyCommand(s, { type: 'nudgeOffset', delta: 0.1 }).state;
+  assert.equal(s.offset, 1.3); // playing() começa com 1
+  const r = applyCommand(s, { type: 'nudgeOffset', delta: -5 });
+  assert.equal(r.state.offset, -3.7);
+  assert.deepEqual(r.toTv, { type: 'offset', offset: -3.7 });
+  assert.equal(applyCommand(s, { type: 'nudgeOffset', delta: 'x' }).toTv, null);
+});

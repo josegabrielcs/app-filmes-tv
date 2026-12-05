@@ -38,7 +38,9 @@ export function formatTime(seconds) {
 // Entre ouvir a fala e o toque chegar: reação da pessoa e atraso do controle. Calibrar no uso.
 export const SYNC_REACTION = 0.3;
 const SYNC_GAP = 1; // silêncio antes da fala, para o começo dela ficar claro
-const NOT_SPEECH = /^[\s♪♫#*\-–—.…]*$|^[[(][^\])]*[\])]$/; // só música/símbolos, ou "[risos]", "(música)"
+const SYNC_WINDOW = 60; // procura a fala no próximo minuto, para ninguém esperar muito
+// Só música/símbolos, "[risos]"/"(música)", ou trecho cantado (começa ou termina com ♪): ruins para sincronizar.
+const NOT_SPEECH = /^[\s♪♫#*\-–—.…]*$|^[[(][^\])]*[\])]$|^[♪♫]|[♪♫]$/;
 
 function speech(cue) {
   const text = cue.text.replace(/\n/g, ' ').trim();
@@ -47,14 +49,15 @@ function speech(cue) {
 
 /**
  * A próxima fala boa para sincronizar que começa depois de `after` (tempo da legenda): com pelo
- * menos duas palavras, que não seja música ou efeito, e depois de 1 s sem fala. Sem nenhuma assim,
- * qualquer fala com palavras. null se a legenda acabou.
+ * menos duas palavras, que não seja música ou efeito, e depois de 1 s sem fala, dentro do próximo
+ * minuto. Sem nenhuma assim, a primeira fala com palavras. null se a legenda acabou.
  */
 export function nextSyncCue(cues, after) {
   let fallback = null;
   for (let i = 0; i < cues.length; i++) {
     const c = cues[i];
     if (c.start <= after || !speech(c)) continue;
+    if (fallback && c.start > after + SYNC_WINDOW) break;
     const prev = cues[i - 1];
     if (!prev || c.start - prev.end >= SYNC_GAP) return c;
     if (!fallback) fallback = c;

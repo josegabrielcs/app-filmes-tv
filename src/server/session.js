@@ -55,6 +55,12 @@ export function applyCommand(state, cmd) {
       if (cmd.subtitleId !== null && typeof cmd.subtitleId !== 'string') return none;
       return { state: { ...state, subtitleId: cmd.subtitleId }, toTv: { type: 'subtitle', subtitleId: cmd.subtitleId } };
     }
+    // Toque de ajuste (TV ou celular): soma aqui, para dois toques seguidos não se perderem.
+    case 'nudgeOffset': {
+      if (!isNum(cmd.delta)) return none;
+      const offset = roundOffset(state.offset + cmd.delta);
+      return { state: { ...state, offset }, toTv: { type: 'offset', offset } };
+    }
     case 'setOffset': {
       if (!isNum(cmd.offset)) return none;
       const offset = roundOffset(cmd.offset);

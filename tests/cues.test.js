@@ -55,3 +55,14 @@ test('syncOffset: atraso que põe a fala no instante ouvido, descontando a reaç
   assert.equal(syncOffset({ start: 100 }, 95.04, 0.3), -5.3);
   assert.equal(syncOffset({ start: 100 }, 100.3, 0.3), 0);
 });
+
+test('nextSyncCue: não espera mais de um minuto e pula trecho cantado', async () => {
+  const { nextSyncCue } = await import('../src/web/shared/cues.js');
+  const conversa = [];
+  for (let t = 10; t < 300; t += 2) conversa.push({ start: t, end: t + 1.8, text: 'fala ' + t }); // sem pausas
+  conversa.push({ start: 302, end: 303, text: 'depois do silêncio' });
+  assert.equal(nextSyncCue(conversa, 0).start, 10, 'a primeira não tem fala antes');
+  assert.equal(nextSyncCue(conversa, 10).start, 12, 'sem pausa no próximo minuto: a primeira com palavras');
+  const cantada = [{ start: 5, end: 6, text: '♪ la la la' }, { start: 10, end: 11, text: 'Agora falando' }];
+  assert.equal(nextSyncCue(cantada, 0).start, 10);
+});

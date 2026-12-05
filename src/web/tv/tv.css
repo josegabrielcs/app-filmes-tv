@@ -63,6 +63,7 @@ body {
 #movie-screen .pkey:hover, #movie-screen .pkey:focus-visible { border-color: var(--focus); }
 /* Info com o filme tocando: só nome e tempo, sem as teclas */
 .pbar.peek .pbar-state, .pbar.peek .pbar-keys { display: none; }
+.pbar.tuning .pbar-keys { display: none; } /* acertando o tempo: valem as teclas do painel */
 .sub-menu {
   position: absolute;
   top: 8vh; left: 25vw; right: 25vw;

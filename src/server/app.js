@@ -196,7 +196,7 @@ export async function createApp({ folders, progress, webRoot, posters = null, pr
     const result = applyCommand(state, command);
     state = result.state;
     if (result.toTv) for (const tv of tvs) send(tv, { type: 'command', command: result.toTv });
-    if (command.type === 'setSubtitle' || command.type === 'setOffset') saveProgress(true);
+    if (command.type === 'setSubtitle' || command.type === 'setOffset' || command.type === 'nudgeOffset') saveProgress(true);
   }
 
   /**
