@@ -46,7 +46,7 @@
   <ul id="movies" class="grid"></ul>
 </section>
 
-<!-- Barra fixa embaixo (ao alcance do polegar): busca, atualizar e o estado da TV (abre o endereço). -->
+<!-- Barra fixa embaixo (ao alcance do polegar): busca, atualizar e o estado da TV (tocar mostra o endereço). -->
 <div class="dock">
   <div class="dock-row">
     <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="search" type="search" placeholder="Buscar filme" autocomplete="off" aria-label="Buscar filme"></label>
@@ -54,7 +54,7 @@
   </div>
   <button id="open-addr" class="tv-status">
     <span id="tv-dot" class="tv-dot off" aria-hidden="true"></span>
-    <span class="tv-text"><strong id="tv-state">TV não conectada</strong><span id="tv-addr"></span></span>
+    <strong id="tv-state" class="tv-text">TV não conectada</strong>
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
   </button>
 </div>

@@ -224,12 +224,11 @@ async function loadMovies() {
   renderMovies();
 }
 
-/** Faixa da TV na barra de baixo: conectada ou não, e o endereço para abrir na TV. */
+/** Faixa da TV na barra de baixo: conectada ou não (o endereço aparece ao tocar). */
 function renderTvStatus() {
   const on = !!(state && state.tvConnected);
   $('tv-dot').classList.toggle('off', !on);
   $('tv-state').textContent = on ? 'TV conectada' : 'TV não conectada';
-  $('tv-addr').textContent = (on ? 'Endereço na TV: ' : 'Na TV, abra: ') + location.host + '/tv';
 }
 renderTvStatus();
 
