@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { cleanName } from './names.js';
 
-/** @typedef {{ id: string, title: string, path: string, folder: string }} Movie */
+/** @typedef {{ id: string, title: string, year: number|null, file: string, path: string, folder: string }} Movie */
 
 // Sem .avi: o XviD não toca no navegador da TV (docs/spike-results.md).
 export const VIDEO_EXTENSIONS = new Set(['.mp4', '.mkv', '.m4v', '.webm', '.mov']);
@@ -39,7 +40,8 @@ async function walk(dir, folder, out, seen) {
     if (isDir) {
       await walk(full, folder, out, seen);
     } else if (isFile && VIDEO_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
-      out.push({ id: movieId(full), title: path.basename(entry.name, path.extname(entry.name)), path: full, folder });
+      const { title, year } = cleanName(entry.name);
+      out.push({ id: movieId(full), title, year, file: entry.name, path: full, folder });
     }
   }
 }

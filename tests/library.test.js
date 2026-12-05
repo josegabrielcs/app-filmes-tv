@@ -17,7 +17,10 @@ async function tree(files) {
 test('lista vídeos recursivamente, ignora não-vídeos e ocultos', async () => {
   const dir = await tree(['Cidade de Deus [2002] Ação.mkv', 'sub/Outro.MP4', 'leia.txt', '.oculto.mp4', 'Velho.avi']);
   const movies = await scanLibrary([dir]);
-  assert.deepEqual(movies.map(m => m.title), ['Cidade de Deus [2002] Ação', 'Outro']);
+  assert.deepEqual(movies.map(m => m.title), ['Cidade de Deus', 'Outro']);
+  assert.equal(movies[0].year, 2002);
+  assert.equal(movies[0].file, 'Cidade de Deus [2002] Ação.mkv');
+  assert.equal(movies[1].year, null);
   const outro = movies[1];
   assert.equal(outro.path, path.join(dir, 'sub', 'Outro.MP4'));
   assert.equal(outro.folder, dir);

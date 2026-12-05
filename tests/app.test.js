@@ -67,7 +67,7 @@ test('lista filmes com progresso', async () => {
     const movies = await res.json();
     assert.equal(movies.length, 1);
     assert.equal(movies[0].id, t.id);
-    assert.equal(movies[0].title, 'Ação [2002]');
+    assert.equal(movies[0].title, 'Ação');
     assert.equal(movies[0].progress.position, 600);
     assert.equal(movies[0].path, undefined);
   } finally { await t.close(); }
@@ -79,7 +79,7 @@ test('rescan acha filme novo', async () => {
     await fs.writeFile(path.join(t.dir, 'Novo.mkv'), 'x');
     assert.equal((await fetch(t.base + '/api/rescan', { method: 'POST' })).status, 204);
     const movies = await (await fetch(t.base + '/api/movies')).json();
-    assert.deepEqual(movies.map(m => m.title), ['Ação [2002]', 'Novo']);
+    assert.deepEqual(movies.map(m => m.title), ['Ação', 'Novo']);
   } finally { await t.close(); }
 });
 
@@ -169,7 +169,7 @@ test('remote sem TV: state.tvConnected false', async () => {
     await waitFor(remote, m => m.type === 'state' && m.state.movieId === t.id);
     const s = lastState(remote);
     assert.equal(s.tvConnected, false);
-    assert.equal(s.title, 'Ação [2002]');
+    assert.equal(s.title, 'Ação');
   } finally { await t.close(); }
 });
 
@@ -250,7 +250,7 @@ test('servidor reiniciado adota o filme que a TV já está tocando', async () =>
     assert.equal(s.position, 700);
     assert.equal(s.paused, false);
     assert.equal(s.offset, 1);
-    assert.equal(s.title, 'Ação [2002]');
+    assert.equal(s.title, 'Ação');
     const load = await waitFor(ws, m => m.type === 'command');
     assert.equal(load.command.startAt, 700);
     ws.terminate();
@@ -285,6 +285,6 @@ test('play de filme desconhecido é ignorado', async () => {
     remote.send(JSON.stringify({ type: 'command', command: { type: 'play', movieId: t.id, title: 'Outro nome' } }));
     const s = (await waitFor(remote, m => m.type === 'state' && m.state.movieId)).state;
     assert.equal(s.movieId, t.id);
-    assert.equal(s.title, 'Ação [2002]');
+    assert.equal(s.title, 'Ação');
   } finally { await t.close(); }
 });
