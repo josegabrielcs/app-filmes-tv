@@ -125,21 +125,29 @@ e rode `sudo systemctl restart systemd-logind` (isso encerra a sessão gráfica;
 
 1. Abra o navegador da TV e acesse `http://<ip-do-notebook>:8080/tv`.
 2. Salve como favorito, para abrir direto da próxima vez.
-3. Escolha o filme na grade de capas com o cursor do controle (setas) e o OK. Abre um quadro com **Assistir** (ou **Continuar de…** e **Começar do início**) e **Fechar**; o **amarelo** também fecha. A barrinha azul na capa mostra quanto do filme já foi visto.
+3. Escolha o filme pelo controle ou pelo cursor (setas e OK).
 
-**Tela cheia:** o navegador só liga a tela cheia depois de um clique ou tecla na própria TV, por isso o filme iniciado pelo celular pode começar sem ela. Aperte o **azul** do controle, na lista ou no filme, para ligar ou desligar a tela cheia. Ligada na lista, ela continua ligada nos filmes iniciados pelo celular.
+O navegador da TV fica com as setas, o OK e o Voltar, então o app usa as teclas que chegam até a página:
 
-Durante o filme:
+| Onde | Tecla | Faz |
+|---|---|---|
+| Lista | ⏪ / ⏩ | capa anterior / próxima |
+| Lista | **Verde** (ou ▶) | abre o filme destacado |
+| Lista | **Info** | vai para o último filme visto |
+| Lista | **Vermelho** | atualiza a lista |
+| Quadro do filme | **Verde** (ou ▶) | Assistir, ou Continuar de onde parou |
+| Quadro do filme | **Vermelho** | Começar do início |
+| Quadro do filme | **Amarelo** ou ⏹ | fecha |
+| Filme | **Verde** | play / pause |
+| Filme | **Vermelho** | abre as legendas; cada toque passa para a próxima |
+| Filme | **Amarelo** ou ⏹ | sai do filme (com as legendas abertas, só fecha o quadro) |
+| Filme | **Info** | mostra o nome e o tempo por 5 s |
+| Filme | ▶ ⏸ ⏪ ⏩ | tocam, pausam, voltam e avançam (o próprio navegador) |
+| Qualquer tela | **Azul** | liga e desliga a tela cheia |
 
-| Tecla do controle | Faz |
-|---|---|
-| ▶ / ⏸ | toca / pausa |
-| ⏪ / ⏩ | volta / avança |
-| **Verde** | abre e fecha a lista de legendas |
-| **Amarelo** | sai do filme e volta para a lista |
-| **Azul** | liga e desliga a tela cheia (também na lista) |
+Com o filme pausado aparece embaixo uma faixa com o nome, a barra do filme (clique para pular), o tempo e os botões das teclas, que também dá para clicar com o cursor.
 
-O navegador da TV não deixa a página usar as setas, o OK e o Voltar, por isso as teclas coloridas. Com o filme pausado, aparecem também os botões "Legendas" e "Sair do filme", que dá para clicar com o cursor.
+**Tela cheia:** o navegador só liga a tela cheia depois de um clique ou tecla na própria TV, por isso o filme iniciado pelo celular pode começar sem ela. Aperte o **azul**.
 
 ## No celular
 
