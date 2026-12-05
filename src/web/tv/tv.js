@@ -316,6 +316,7 @@ function handleCommand(cmd) {
         const echo = cmd.offset === current.offset; // eco do que a própria TV acabou de mandar
         current.offset = cmd.offset;
         renderSubtitle();
+        showMenuOffset(); // quadro aberto na primeira tela: o atraso mudou pelo celular
         if (tune) renderTune(); // o painel já mostra o valor
         else if (!echo) toast('Atraso da legenda: ' + formatOffset(cmd.offset));
       }
@@ -519,10 +520,15 @@ function subtitleLabel(id) {
   return o ? o.label : id.replace(/^file:/, '');
 }
 
-// Quadro de legendas. Abrir pausa o filme. O vermelho passa o destaque para a próxima legenda
-// (sem aplicar); o verde, ou o clique numa delas, escolhe e o filme continua. O amarelo cancela.
+// Quadro de legendas, em dois passos. Abrir pausa o filme. Com uma legenda escolhida, abre curto:
+// "Trocar a legenda" e as duas formas de acertar o tempo (nada escondido, a poucos vermelhos). Sem
+// legenda, abre direto na lista. O vermelho passa o destaque (sem aplicar); o verde, ou o clique
+// (OK com a seta), escolhe. Na lista, escolher aplica e o filme continua; o amarelo volta à primeira
+// tela (se veio dela) ou fecha.
 let subChoices = [];
 let subIndex = 0;       // destaque
+let subStep = 'home';   // 'home' (primeira tela) ou 'list' (as legendas)
+let subFromHome = false; // a lista foi aberta pela primeira tela: o amarelo volta para ela
 let subResume = false;  // o filme tocava quando o quadro abriu: volta a tocar ao fechar
 let subOpening = false;
 
@@ -532,10 +538,12 @@ async function openSubMenu(at) {
   subOpening = true;
   subResume = !video.paused;
   video.pause();
-  try { await fillSubMenu(at); } finally { subOpening = false; }
+  subFromHome = false;
+  try { await fillSubMenu(at, current.subtitleId ? 'home' : 'list'); } finally { subOpening = false; }
 }
 
-async function fillSubMenu(at) {
+/** Monta o quadro no passo `step` (sem ele, refaz o passo em que está). */
+async function fillSubMenu(at, step) {
   const movieId = current.movieId;
   if (!subtitleOptions) {
     try {
@@ -546,36 +554,56 @@ async function fillSubMenu(at) {
   }
   if (!current || current.movieId !== movieId) return;
   if (!video.paused) return; // voltou a tocar (▶ do controle) antes de a lista chegar: desiste de abrir
-  subChoices = [{ id: null, label: 'Sem legenda' }].concat(subtitleOptions);
-  // Com uma legenda escolhida: acertar o tempo dela (pela fala é o principal).
-  if (current.subtitleId) {
-    subChoices.push({ tool: 'sync', label: 'Acertar o tempo pela fala' }, { tool: 'fine', label: 'Ajuste fino do tempo' });
+  subStep = step || subStep;
+  if (subStep === 'home' && !current.subtitleId) { subStep = 'list'; subFromHome = false; } // sem legenda, nada a acertar
+  const list = [{ id: null, label: 'Sem legenda' }].concat(subtitleOptions);
+  if (subStep === 'home') {
+    subChoices = [
+      { change: true, label: 'Trocar a legenda', tag: list.length + ' opções' },
+      { tool: 'sync', label: 'Acertar o tempo pela fala' },
+      { tool: 'fine', label: 'Ajuste fino do tempo' },
+    ];
+    subIndex = 0;
+    $('sub-now-label').textContent = subtitleLabel(current.subtitleId);
+    showMenuOffset();
+  } else {
+    subChoices = list;
+    subIndex = Math.max(0, subChoices.map(o => o.id).indexOf(current.subtitleId || null));
   }
-  subIndex = Math.max(0, subChoices.map(o => o.id).indexOf(current.subtitleId || null));
+  $('sub-title').textContent = subStep === 'list' && subFromHome ? 'Trocar a legenda' : 'Legenda';
+  $('sub-now').hidden = subStep !== 'home';
+  $('sub-hint-green').textContent = subStep === 'home' ? 'escolher' : 'escolher e continuar';
+  $('sub-close-label').textContent = subStep === 'list' && subFromHome ? 'Voltar' : 'Cancelar';
   const ul = $('sub-options');
   ul.textContent = '';
   subChoices.forEach((o, i) => {
     const li = document.createElement('li');
-    if (o.tool && !subChoices[i - 1].tool) li.className = 'tool-first';
-    li.appendChild(button(o.label, o.tool ? 'tool' : '', () => {
+    const b = button(o.label, o.tool ? 'tool' : '', () => {
       subIndex = i;
       confirmSubtitle();
-    }));
+    });
+    if (o.tag) b.setAttribute('data-tag', o.tag);
+    li.appendChild(b);
     ul.appendChild(li);
   });
   markSubtitle();
   const menu = $('sub-menu');
   menu.style.transform = '';
   menu.hidden = false;
-  $('sub-options').scrollTop = 0; // depois de aparecer: escondido, o navegador pode ignorar
+  ul.scrollTop = 0; // depois de aparecer: escondido, o navegador pode ignorar
   showCurrentOption(false);
   if (at) placeMenuUnderCursor(menu, at);
 }
 
-/** Destaque (.current) e a legenda em uso (.active). */
+/** O atraso da legenda em uso, na primeira tela do quadro. */
+function showMenuOffset() {
+  $('sub-now-offset').textContent = current && current.offset ? '· atraso ' + formatOffset(current.offset) : '';
+}
+
+/** Destaque (.current) e, na lista, a legenda em uso (.active). */
 function markSubtitle() {
   const bs = $('sub-options').querySelectorAll('button');
-  const active = subChoices.map(o => (o.tool ? undefined : o.id)).indexOf(current ? current.subtitleId || null : null);
+  const active = subStep === 'list' ? subChoices.map(o => o.id).indexOf(current ? current.subtitleId || null : null) : -1;
   for (let i = 0; i < bs.length; i++) {
     bs[i].classList.toggle('current', i === subIndex);
     bs[i].classList.toggle('active', i === active);
@@ -600,10 +628,15 @@ function showCurrentOption(smooth) {
   else list.scrollTop = top;
 }
 
-/** Aplica a legenda destacada e fecha o quadro (o filme continua se estava tocando). */
+/** Verde (ou clique): faz o que o item destacado diz. */
 function confirmSubtitle() {
   const choice = subChoices[subIndex];
-  if (!choice) return;
+  if (!choice || subOpening) return;
+  if (choice.change) {
+    subFromHome = true;
+    fillSubMenu(null, 'list'); // o quadro continua aberto, agora com as legendas
+    return;
+  }
   if (choice.tool) {
     if (!tuneReady()) return; // o quadro fica aberto, com o filme como estava
     // As ferramentas precisam do filme tocando: o quadro fecha e o filme continua.
@@ -617,7 +650,15 @@ function confirmSubtitle() {
   closeSubMenu(true);
 }
 
-/** Vermelho: abre o quadro; com ele aberto, passa o destaque para a próxima legenda. */
+/** Amarelo (ou ⏹, ou o botão): na lista aberta pela primeira tela, volta para ela; senão fecha. */
+function backSubMenu() {
+  if (subStep === 'list' && subFromHome && current && current.subtitleId) {
+    subFromHome = false;
+    fillSubMenu(null, 'home');
+  } else closeSubMenu(true);
+}
+
+/** Vermelho: abre o quadro; com ele aberto, passa o destaque para o próximo item. */
 function subtitleKey() {
   if ($('sub-menu').hidden) openSubMenu();
   else if (subChoices.length) {
@@ -841,7 +882,7 @@ document.addEventListener('keydown', e => {
     }
     if (k === KEY_RED) { e.preventDefault(); subtitleKey(); }
     else if (!$('sub-menu').hidden && k === KEY_GREEN) { e.preventDefault(); confirmSubtitle(); }
-    else if (!$('sub-menu').hidden && (k === KEY_YELLOW || k === KEY_STOP)) { e.preventDefault(); closeSubMenu(true); }
+    else if (!$('sub-menu').hidden && (k === KEY_YELLOW || k === KEY_STOP)) { e.preventDefault(); backSubMenu(); }
     else if (k === KEY_GREEN) { e.preventDefault(); if (video.paused) playVideo(); else video.pause(); }
     else if (k === KEY_YELLOW || k === KEY_STOP) { e.preventDefault(); exitMovie(); }
     else if (k === KEY_INFO) { e.preventDefault(); showTime(); }
@@ -923,7 +964,7 @@ $('pbar-track').addEventListener('click', e => {
   video.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * video.duration;
 });
 $('btn-exit').addEventListener('click', exitMovie);
-$('sub-close').addEventListener('click', () => closeSubMenu(true));
+$('sub-close').addEventListener('click', backSubMenu);
 $('fs-btn').addEventListener('click', toggleFullscreen);
 // No navegador da TV o OK do controle conta como tecla, então o botão clicado ficaria com foco
 // "de teclado" e a borda azul presa nele. Depois de cada clique, o foco sai: só o cursor acende a borda.

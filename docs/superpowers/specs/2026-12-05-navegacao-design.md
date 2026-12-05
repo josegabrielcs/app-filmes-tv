@@ -18,10 +18,12 @@ Aprovado pelo usuário em 2026-12-05 e ajustado depois do primeiro teste na TV. 
 | Filme | Info | mostra por alguns segundos o nome, o tempo e quanto falta |
 | Filme | Verde | toca / pausa |
 | Filme | Vermelho | pausa e abre o quadro de legendas |
-| Quadro de legendas | Vermelho | passa o destaque para a próxima legenda (ainda sem aplicar) |
-| Quadro de legendas | Verde (ou clique numa legenda) | aplica a legenda destacada e o filme continua |
-| Quadro de legendas | Amarelo ou ⏹ | cancela: fecha sem trocar e o filme continua |
-| Quadro de legendas | (itens no fim, com uma legenda escolhida) | "Acertar o tempo pela fala" e "Ajuste fino do tempo"; o filme continua tocando |
+| Quadro de legendas (1ª tela, com legenda escolhida) | — | mostra a legenda em uso e o atraso; itens "Trocar a legenda", "Acertar o tempo pela fala", "Ajuste fino do tempo" |
+| Quadro de legendas (1ª tela) | Vermelho / Verde (ou OK com a seta) | passa o destaque / escolhe: "Trocar" abre a lista; os ajustes fecham o quadro e o filme continua |
+| Quadro de legendas (1ª tela) | Amarelo ou ⏹ | cancela: fecha e o filme continua |
+| Quadro de legendas (lista; direto, se não há legenda escolhida) | Vermelho | passa o destaque para a próxima legenda (ainda sem aplicar); a lista rola sozinha, título e teclas fixos |
+| Quadro de legendas (lista) | Verde (ou OK com a seta) | aplica a legenda destacada e o filme continua |
+| Quadro de legendas (lista) | Amarelo ou ⏹ | "Voltar" à 1ª tela, se veio dela; senão cancela |
 | Acertar pela fala | Verde | "ouvi agora": a legenda passa a bater com aquela fala (desconta 0,3 s de reação) |
 | Acertar pela fala | Vermelho | outra fala (a seguinte boa para sincronizar) |
 | Acertar pela fala | Amarelo ou ⏹ | cancela |

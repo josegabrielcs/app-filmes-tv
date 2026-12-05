@@ -48,10 +48,11 @@
     </div>
   </div>
   <div id="sub-menu" class="sub-menu" hidden>
-    <h2>Legenda</h2>
-    <p class="sub-hint"><span><span class="key red"></span>próxima</span><span><span class="key green"></span>escolher e continuar</span></p>
+    <h2 id="sub-title">Legenda</h2>
+    <p class="sub-hint"><span><span class="key red"></span>próxima</span><span><span class="key green"></span><span id="sub-hint-green">escolher e continuar</span></span></p>
+    <div id="sub-now" class="sub-now" hidden><p class="sub-now-head">Em uso</p><p><span id="sub-now-label"></span> <span id="sub-now-offset" class="sub-now-offset"></span></p></div>
     <ul id="sub-options"></ul>
-    <button id="sub-close" class="pkey"><span class="key yellow"></span>Cancelar</button>
+    <button id="sub-close" class="pkey"><span class="key yellow"></span><span id="sub-close-label">Cancelar</span></button>
   </div>
   <!-- Acertar o tempo da legenda: pela fala (principal) ou ajuste fino. O filme continua tocando. -->
   <div id="tune" class="tune" hidden>
