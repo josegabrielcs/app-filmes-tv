@@ -50,6 +50,8 @@ function onState(next) {
   stateAt = Date.now();
   renderTvStatus();
   $('now').hidden = !state.movieId;
+  // Filme na TV: a tela é só o controle dele (sem a lista nem a busca embaixo).
+  document.body.classList.toggle('playing', !!state.movieId);
   if (state.movieId) {
     $('now-title').textContent = state.title || '';
     offset = state.offset;

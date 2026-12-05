@@ -93,6 +93,9 @@ select, input[type=search] {
 #now-sheet-close { font: 700 18px/1.1 var(--text); color: var(--mute); background: none; border-color: transparent; }
 
 /* ---------- Lista ---------- */
+/* Filme tocando: só o controle dele, sem a lista e a barra de busca */
+body.playing { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+body.playing .library, body.playing .dock { display: none; }
 .lib-title { margin: 4px 0 16px; font: 800 40px/1 var(--display); color: var(--ink); }
 
 /* ---------- Barra fixa embaixo ---------- */
