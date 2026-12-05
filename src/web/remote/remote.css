@@ -64,14 +64,19 @@ select, input[type=search] {
 .time { display: flex; justify-content: space-between; color: var(--mute); font-size: 17px; font-variant-numeric: tabular-nums; }
 #now-pos { color: var(--ink); }
 #seek { width: 100%; height: 40px; margin: 0; accent-color: var(--focus); }
-.transport { display: flex; justify-content: space-between; align-items: center; padding: 0 8px; }
-.transport button { border: 0; background: none; min-width: 0; padding: 0; }
-.transport .skip { width: 64px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--ink); font: 700 15px/1.2 var(--text); }
-.transport .play { width: 88px; height: 88px; border-radius: 50%; background: var(--focus); display: flex; align-items: center; justify-content: center; }
+/* Uma barra só: voltar 10 s, pausar (azul, no meio) e avançar 10 s */
+.transport { display: flex; align-items: center; height: 76px; padding: 2px; border-radius: 999px; background: var(--panel); }
+.transport button { border: 0; background: none; min-width: 0; min-height: 0; padding: 0; height: 72px; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+.transport .skip { flex: 1; color: var(--ink); font-family: var(--text); }
+.transport .skip:active { background: var(--panel2); }
+.transport .play { flex: 1.2; background: var(--focus); }
 .transport .play:active { background: #4d8fdc; }
-.now-pills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.now-pill { text-align: left; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--panel2); background: var(--panel); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.now-pill span { font: 500 15px/1.2 var(--text); color: var(--mute); }
+/* Legenda e atraso numa caixa só */
+.now-pill { width: 100%; text-align: left; padding: 10px 16px; border-radius: 12px; border: 2px solid var(--panel2); background: var(--panel); display: flex; align-items: center; gap: 16px; min-width: 0; }
+.now-pill > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pill-main { flex: 1; }
+.pill-side { flex: none; align-items: flex-end; padding-left: 16px; border-left: 2px solid var(--panel2); }
+.now-pill span span { font: 500 15px/1.2 var(--text); color: var(--mute); }
 .now-pill strong { font: 700 19px/1.2 var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .field { display: block; margin-bottom: 14px; color: var(--mute); }
 .field select { margin-top: 6px; color: var(--ink); background: var(--bg); border-color: var(--panel2); }
@@ -97,10 +102,10 @@ select, input[type=search] {
 body.playing { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
 body.playing .now { margin-bottom: 0; }
 /* A capa ocupa o que sobra da tela: tudo (até a legenda) cabe sem rolar.
-   366px = barra de tempo, botões, legenda e a faixa da TV embaixo. */
-body.playing .hero { height: clamp(170px, calc(100vh - 366px - env(safe-area-inset-bottom)), 400px);
-  height: clamp(170px, calc(100dvh - 366px - env(safe-area-inset-bottom)), 400px); }
-body.playing .hero.no-art { height: clamp(170px, calc(100dvh - 366px - env(safe-area-inset-bottom)), 260px); }
+   354px = barra de tempo, botões, legenda e a faixa da TV embaixo. */
+body.playing .hero { height: clamp(170px, calc(100vh - 354px - env(safe-area-inset-bottom)), 400px);
+  height: clamp(170px, calc(100dvh - 354px - env(safe-area-inset-bottom)), 400px); }
+body.playing .hero.no-art { height: clamp(170px, calc(100dvh - 354px - env(safe-area-inset-bottom)), 260px); }
 body.playing .library, body.playing .dock-row { display: none; }
 .lib-title { margin: 4px 0 16px; font: 800 40px/1 var(--display); color: var(--ink); }
 

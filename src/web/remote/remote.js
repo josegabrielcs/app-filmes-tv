@@ -90,8 +90,8 @@ function renderPosition() {
   }
 }
 
-const ICON_PLAY = '<svg width="40" height="40" viewBox="0 0 24 24" fill="#23282e" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>';
-const ICON_PAUSE = '<svg width="38" height="38" viewBox="0 0 24 24" fill="#23282e" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>';
+const ICON_PLAY = '<svg width="34" height="34" viewBox="0 0 24 24" fill="#23282e" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>';
+const ICON_PAUSE = '<svg width="32" height="32" viewBox="0 0 24 24" fill="#23282e" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>';
 let lastPaused = null;
 
 /** Capa de fundo, ano e duração do filme que está tocando (da lista de filmes). */
@@ -200,7 +200,6 @@ $('now-sub').addEventListener('change', e => {
 // Painel de legenda e atraso: os dois botões abrem o mesmo painel.
 function closeNowSheet() { $('now-sheet').hidden = true; }
 $('open-sub').addEventListener('click', () => { $('now-sheet').hidden = false; });
-$('open-off').addEventListener('click', () => { $('now-sheet').hidden = false; });
 $('now-sheet-close').addEventListener('click', closeNowSheet);
 $('now-sheet').addEventListener('click', e => { if (e.target === $('now-sheet')) closeNowSheet(); });
 
