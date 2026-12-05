@@ -567,6 +567,8 @@ async function fillSubMenu(at) {
   const menu = $('sub-menu');
   menu.style.transform = '';
   menu.hidden = false;
+  menu.scrollTop = 0; // depois de aparecer: escondido, o navegador pode ignorar
+  showCurrentOption(false);
   if (at) placeMenuUnderCursor(menu, at);
 }
 
@@ -578,6 +580,24 @@ function markSubtitle() {
     bs[i].classList.toggle('current', i === subIndex);
     bs[i].classList.toggle('active', i === active);
   }
+  showCurrentOption(true);
+}
+
+/** Rola o quadro (lista comprida) para o item destacado ficar à vista, como na grade de filmes. */
+function showCurrentOption(smooth) {
+  const menu = $('sub-menu');
+  const cur = menu.querySelector('button.current');
+  if (menu.hidden || !cur) return;
+  const m = menu.getBoundingClientRect();
+  const b = cur.getBoundingClientRect();
+  const pad = 24;
+  let top = menu.scrollTop;
+  if (subIndex === 0) top = 0; // o primeiro mostra também o título e as dicas
+  else if (b.top < m.top + pad) top += b.top - m.top - pad;
+  else if (b.bottom > m.bottom - pad) top += b.bottom - m.bottom + pad;
+  else return;
+  if (smooth && menu.scrollTo) menu.scrollTo({ top: top, behavior: 'smooth' });
+  else menu.scrollTop = top;
 }
 
 /** Aplica a legenda destacada e fecha o quadro (o filme continua se estava tocando). */
