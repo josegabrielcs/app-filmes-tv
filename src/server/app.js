@@ -114,9 +114,10 @@ function sendPoster(res, postersDir, name) {
 
 /**
  * @param {{ folders: string[], progress: import('./progress.js').ProgressStore, webRoot: string,
- *   posters?: import('./posters.js').PosterService|null, prefetchSubtitles?: boolean }} options
+ *   posters?: import('./posters.js').PosterService|null, prefetchSubtitles?: boolean,
+ *   legacy?: { js: string, css: string }|null }} options
  */
-export async function createApp({ folders, progress, webRoot, posters = null, prefetchSubtitles = true }) {
+export async function createApp({ folders, progress, webRoot, posters = null, prefetchSubtitles = true, legacy = null }) {
   let movies = [];
   let byId = new Map();
   let lastScan = 0;
@@ -345,6 +346,13 @@ export async function createApp({ folders, progress, webRoot, posters = null, pr
       const movie = await findMovie(parts[1]);
       if (!movie) return notFound(res, 'filme não encontrado');
       return sendVideo(req, res, movie.path);
+    }
+    // Versão para a TV antiga, gerada ao ligar (src/server/legacy.js); sem ela, 404.
+    if (pathname === '/tv/tv.legacy.js' || pathname === '/tv/legacy.css') {
+      if (!legacy) return notFound(res);
+      const js = pathname.endsWith('.js');
+      res.writeHead(200, { 'Content-Type': STATIC_MIME[js ? '.js' : '.css'], 'Cache-Control': 'no-cache' });
+      return res.end(js ? legacy.js : legacy.css);
     }
     if (pathname === '/tv' || pathname.startsWith('/tv/')) return sendStatic(res, path.join(webRoot, 'tv'), pathname.slice(4));
     if (pathname.startsWith('/shared/')) return sendStatic(res, path.join(webRoot, 'shared'), pathname.slice(8));

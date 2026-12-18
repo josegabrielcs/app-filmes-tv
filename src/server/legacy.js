@@ -1,5 +1,6 @@
 // Versão da página da TV para navegadores antigos (motor Chrome 49, como o Opera das TVs).
 // A TV moderna não usa nada daqui: ela continua com tv.js (módulo), theme.css e tv.css.
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import * as esbuild from 'esbuild';
@@ -67,4 +68,54 @@ export async function buildLegacyJs(webRoot) {
   // Aviso do esbuild para este alvo é algo que "pode quebrar ao rodar" na TV antiga: vale como erro.
   if (result.warnings.length) throw new Error(result.warnings.map(w => w.text).join('; '));
   return result.outputFiles[0].text;
+}
+
+/** Arquivos de que a versão antiga depende (o hash deles decide se o cache ainda vale). */
+async function sourceFiles(webRoot) {
+  const files = [path.join('shared', 'theme.css'), path.join('tv', 'tv.css'), path.join('tv', 'legacy-extra.css')];
+  for (const dir of ['tv', 'shared']) {
+    for (const name of (await fs.readdir(path.join(webRoot, dir))).sort()) {
+      if (name.endsWith('.js')) files.push(path.join(dir, name)); // inclui tv/legacy-polyfills.js
+    }
+  }
+  return files;
+}
+
+async function sourceHash(webRoot) {
+  const hash = crypto.createHash('sha256').update('esbuild ' + esbuild.version);
+  for (const rel of await sourceFiles(webRoot)) {
+    hash.update('\0' + rel + '\0').update(await fs.readFile(path.join(webRoot, rel)));
+  }
+  return hash.digest('hex');
+}
+
+/**
+ * Versão da TV antiga pronta para servir: { js, css }. Usa o que está em cacheDir se o código
+ * não mudou; senão gera e guarda. Em erro, avisa no log e devolve null (a TV moderna não depende disto).
+ */
+export async function prepareLegacy({ webRoot, cacheDir }) {
+  try {
+    const hash = await sourceHash(webRoot);
+    const jsFile = path.join(cacheDir, 'tv.legacy.js');
+    const cssFile = path.join(cacheDir, 'legacy.css');
+    const hashFile = path.join(cacheDir, 'hash.txt');
+    try {
+      if ((await fs.readFile(hashFile, 'utf8')).trim() === hash) {
+        return { js: await fs.readFile(jsFile, 'utf8'), css: await fs.readFile(cssFile, 'utf8') };
+      }
+    } catch {
+      // sem cache ainda (ou incompleto): gera
+    }
+    const read = rel => fs.readFile(path.join(webRoot, rel), 'utf8');
+    const css = buildLegacyCss(await read('shared/theme.css'), await read('tv/tv.css'), await read('tv/legacy-extra.css'));
+    const js = await buildLegacyJs(webRoot);
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(jsFile, js);
+    await fs.writeFile(cssFile, css);
+    await fs.writeFile(hashFile, hash + '\n'); // por último: cache só vale com os dois arquivos escritos
+    return { js, css };
+  } catch (err) {
+    console.error('Versão para TVs antigas falhou:', err.message);
+    return null;
+  }
 }

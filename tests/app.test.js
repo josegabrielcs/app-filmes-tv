@@ -23,7 +23,7 @@ async function setup(opts = {}) {
   await fs.writeFile(path.join(dir, 'segredo.txt'), 'não');
   const progress = await ProgressStore.open(path.join(dir, 'data', 'progress.json'));
   const posters = opts.posters ? await opts.posters(dir) : undefined;
-  const app = await createApp({ folders: [dir, path.join(dir, 'nao-existe')], progress, webRoot, posters, prefetchSubtitles: false });
+  const app = await createApp({ folders: [dir, path.join(dir, 'nao-existe')], progress, webRoot, posters, prefetchSubtitles: false, legacy: opts.legacy });
   await new Promise(r => app.server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${app.server.address().port}`;
   const id = movieId(videoPath);
@@ -417,6 +417,32 @@ test('diagnóstico da TV: /api/diag anota a mensagem no log (cortada em 500 cara
     assert.ok(line.length < 540);
   } finally {
     console.log = orig;
+    await t.close();
+  }
+});
+
+test('TV antiga: serve tv.legacy.js e legacy.css da memória', async () => {
+  const t = await setup({ legacy: { js: 'J', css: 'C' } });
+  try {
+    const js = await fetch(t.base + '/tv/tv.legacy.js');
+    assert.equal(js.status, 200);
+    assert.match(js.headers.get('content-type'), /javascript/);
+    assert.equal(await js.text(), 'J');
+    const css = await fetch(t.base + '/tv/legacy.css');
+    assert.equal(css.status, 200);
+    assert.match(css.headers.get('content-type'), /text\/css/);
+    assert.equal(await css.text(), 'C');
+  } finally {
+    await t.close();
+  }
+});
+
+test('TV antiga: sem versão gerada, 404', async () => {
+  const t = await setup();
+  try {
+    assert.equal((await fetch(t.base + '/tv/tv.legacy.js')).status, 404);
+    assert.equal((await fetch(t.base + '/tv/legacy.css')).status, 404);
+  } finally {
     await t.close();
   }
 });

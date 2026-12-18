@@ -7,6 +7,7 @@ import { ProgressStore } from './progress.js';
 import { createApp } from './app.js';
 import { MetadataStore, PosterService } from './posters.js';
 import { setExtractDir } from './subtitles/index.js';
+import { prepareLegacy } from './legacy.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const configFile = process.argv[2] ?? 'config.json';
@@ -24,7 +25,10 @@ setExtractDir(path.join(config.dataDir, 'legendas'));
 const progress = await ProgressStore.open(config.dataFile);
 const metadata = await MetadataStore.open(path.join(config.dataDir, 'metadata.json'));
 const posters = new PosterService({ store: metadata, postersDir: path.join(config.dataDir, 'posters'), tmdbKey: config.tmdbKey });
-const { server } = await createApp({ folders: config.folders, progress, webRoot: path.join(here, '..', 'web'), posters });
+const webRoot = path.join(here, '..', 'web');
+// Página da TV convertida para navegadores antigos (Chrome 49); só gera de novo se o código mudou.
+const legacy = await prepareLegacy({ webRoot, cacheDir: path.join(config.dataDir, 'legacy') });
+const { server } = await createApp({ folders: config.folders, progress, webRoot, posters, legacy });
 
 server.on('error', err => {
   console.error(err.code === 'EADDRINUSE' ? `A porta ${config.port} já está em uso.` : err.message);
@@ -37,6 +41,7 @@ server.listen(config.port, () => {
     for (const a of list || []) if (a.family === 'IPv4' && !a.internal) ips.push(a.address);
   console.log('Pastas:', config.folders.join(', '));
   console.log(config.tmdbKey ? 'Capas: TMDB ligado.' : 'Capas: sem chave do TMDB (tmdbKey), usando capas desenhadas.');
+  if (!legacy) console.log('TVs antigas: sem a versão convertida (veja o erro acima).');
   if (!ips.length) ips.push('localhost');
   for (const ip of ips) {
     console.log(`TV:      http://${ip}:${config.port}/tv`);

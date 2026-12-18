@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import vm from 'node:vm';
-import { buildLegacyCss, buildLegacyJs } from '../src/server/legacy.js';
+import { buildLegacyCss, buildLegacyJs, prepareLegacy } from '../src/server/legacy.js';
 
 const webRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'web');
 /** webRoot temporário com tv/tv.js, shared/a.js e os polyfills de verdade. */
@@ -92,4 +92,52 @@ test('o tv.js de verdade converte', async () => {
   const js = await buildLegacyJs(webRoot);
   assert.ok(!ASYNC_FN.test(js), 'sobrou função async');
   assert.ok(!js.includes('?.'));
+});
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'legacy-cache-'));
+
+test('prepareLegacy gera e guarda no cacheDir', async () => {
+  const cacheDir = path.join(tmp(), 'legacy');
+  const r = await prepareLegacy({ webRoot, cacheDir });
+  assert.ok(r.js.length > 1000 && r.css.length > 1000);
+  for (const f of ['tv.legacy.js', 'legacy.css', 'hash.txt']) assert.ok(fs.existsSync(path.join(cacheDir, f)), f);
+});
+
+test('prepareLegacy reaproveita o cache quando nada mudou', async () => {
+  const cacheDir = tmp();
+  await prepareLegacy({ webRoot, cacheDir });
+  fs.appendFileSync(path.join(cacheDir, 'legacy.css'), '/*marca*/');
+  const r = await prepareLegacy({ webRoot, cacheDir });
+  assert.ok(r.css.includes('/*marca*/'));
+});
+
+test('prepareLegacy gera de novo quando a origem muda', async () => {
+  const copy = tmp();
+  fs.cpSync(webRoot, copy, { recursive: true });
+  const cacheDir = tmp();
+  await prepareLegacy({ webRoot: copy, cacheDir });
+  fs.appendFileSync(path.join(copy, 'tv', 'legacy-extra.css'), '\n.mudou { color: red; }\n');
+  const r = await prepareLegacy({ webRoot: copy, cacheDir });
+  assert.ok(r.css.includes('.mudou'));
+});
+
+test('prepareLegacy devolve null quando falha', async () => {
+  const dir = fakeWeb('await Promise.resolve(1);\n');
+  const orig = console.error;
+  console.error = () => {};
+  try {
+    assert.equal(await prepareLegacy({ webRoot: dir, cacheDir: tmp() }), null);
+  } finally {
+    console.error = orig;
+  }
+});
+
+test('a página da TV carrega as duas versões', () => {
+  const html = read('tv/index.html');
+  assert.ok(html.includes('<script type="module" src="/tv/tv.js"></script>'));
+  assert.ok(html.includes('<script nomodule src="/tv/tv.legacy.js"></script>'));
+  const legacyLink = html.indexOf("'noModule' in");
+  assert.ok(legacyLink > 0, 'sem o teste de noModule');
+  assert.ok(html.indexOf('/tv/legacy.css', legacyLink) > 0);
+  assert.ok(html.indexOf('href="/tv/tv.css"') < legacyLink);
 });
