@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 
 // A tabela do esbuild só dá o Chrome 49 como capaz do que ele faz por completo; geradores,
@@ -81,8 +82,12 @@ async function sourceFiles(webRoot) {
   return files;
 }
 
-async function sourceHash(webRoot) {
+// O próprio conversor (este arquivo) também entra no hash: mudar uma regra daqui gera de novo.
+const THIS_FILE = fileURLToPath(import.meta.url);
+
+async function sourceHash(webRoot, converterFile) {
   const hash = crypto.createHash('sha256').update('esbuild ' + esbuild.version);
+  hash.update('\0conversor\0').update(await fs.readFile(converterFile));
   for (const rel of await sourceFiles(webRoot)) {
     hash.update('\0' + rel + '\0').update(await fs.readFile(path.join(webRoot, rel)));
   }
@@ -91,11 +96,12 @@ async function sourceHash(webRoot) {
 
 /**
  * Versão da TV antiga pronta para servir: { js, css }. Usa o que está em cacheDir se o código
- * não mudou; senão gera e guarda. Em erro, avisa no log e devolve null (a TV moderna não depende disto).
+ * não mudou (nem o conversor, converterFile); senão gera e guarda. Em erro, avisa no log e devolve null
+ * (a TV moderna não depende disto).
  */
-export async function prepareLegacy({ webRoot, cacheDir }) {
+export async function prepareLegacy({ webRoot, cacheDir, converterFile = THIS_FILE }) {
   try {
-    const hash = await sourceHash(webRoot);
+    const hash = await sourceHash(webRoot, converterFile);
     const jsFile = path.join(cacheDir, 'tv.legacy.js');
     const cssFile = path.join(cacheDir, 'legacy.css');
     const hashFile = path.join(cacheDir, 'hash.txt');

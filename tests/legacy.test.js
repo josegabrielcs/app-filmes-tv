@@ -141,3 +141,14 @@ test('a página da TV carrega as duas versões', () => {
   assert.ok(html.indexOf('/tv/legacy.css', legacyLink) > 0);
   assert.ok(html.indexOf('href="/tv/tv.css"') < legacyLink);
 });
+
+test('prepareLegacy gera de novo quando o próprio conversor muda', async () => {
+  const cacheDir = tmp();
+  const converterFile = path.join(tmp(), 'legacy.js');
+  fs.writeFileSync(converterFile, '// versão 1\n');
+  await prepareLegacy({ webRoot, cacheDir, converterFile });
+  fs.appendFileSync(path.join(cacheDir, 'legacy.css'), '/*velho*/');
+  fs.writeFileSync(converterFile, '// versão 2\n');
+  const r = await prepareLegacy({ webRoot, cacheDir, converterFile });
+  assert.ok(!r.css.includes('/*velho*/'));
+});
