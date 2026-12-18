@@ -3,9 +3,23 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildLegacyCss } from '../src/server/legacy.js';
+import os from 'node:os';
+import vm from 'node:vm';
+import { buildLegacyCss, buildLegacyJs } from '../src/server/legacy.js';
 
 const webRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'web');
+/** webRoot temporário com tv/tv.js, shared/a.js e os polyfills de verdade. */
+function fakeWeb(tvJs) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'legacy-'));
+  fs.mkdirSync(path.join(dir, 'tv'));
+  fs.mkdirSync(path.join(dir, 'shared'));
+  fs.writeFileSync(path.join(dir, 'tv', 'tv.js'), tvJs);
+  fs.writeFileSync(path.join(dir, 'shared', 'a.js'), 'export const x = 2;\n');
+  fs.copyFileSync(path.join(webRoot, 'tv', 'legacy-polyfills.js'), path.join(dir, 'tv', 'legacy-polyfills.js'));
+  return dir;
+}
+// `async function`, `async (` ou `async x =>`; o auxiliar `__async` do esbuild não conta.
+const ASYNC_FN = /(^|[^\w$])async\s*(function\b|\(|[\w$]+\s*=>)/m;
 const read = rel => fs.readFileSync(path.join(webRoot, rel), 'utf8');
 
 test('buildLegacyCss troca var() pelos valores do :root', () => {
@@ -46,4 +60,36 @@ test('os CSS de verdade convertem sem sobrar var()', () => {
   const css = buildLegacyCss(read('shared/theme.css'), read('tv/tv.css'), read('tv/legacy-extra.css'));
   assert.ok(!css.includes('var('));
   assert.ok(!css.includes('focus-visible'));
+});
+
+test('buildLegacyJs junta tv.js com os imports de /shared', async () => {
+  const dir = fakeWeb("import { x } from '/shared/a.js'; const o = {...{a:1}}; async function f(){ await 1; return o?.a ?? x; } f();\n");
+  const js = await buildLegacyJs(dir);
+  for (const bad of ['import ', 'export ', 'await ', '?.', '??', '...{']) assert.ok(!js.includes(bad), 'sobrou ' + bad);
+  assert.ok(!ASYNC_FN.test(js), 'sobrou função async');
+  assert.ok(js.startsWith(fs.readFileSync(path.join(dir, 'tv', 'legacy-polyfills.js'), 'utf8').trim().slice(0, 40)));
+});
+
+test('buildLegacyJs roda: o resultado executa em node:vm', async () => {
+  const dir = fakeWeb("import { x } from '/shared/a.js'; globalThis.saida = x + 1;\n");
+  const ctx = { String, NodeList: function () {} };
+  ctx.globalThis = ctx;
+  vm.runInNewContext(await buildLegacyJs(dir), ctx);
+  assert.equal(ctx.saida, 3);
+});
+
+test('buildLegacyJs falha em sintaxe que não converte para chrome49', async () => {
+  const dir = fakeWeb('await Promise.resolve(1);\n'); // await solto não cabe num IIFE
+  await assert.rejects(buildLegacyJs(dir));
+});
+
+test('buildLegacyJs falha com aviso do esbuild (algo que pode quebrar na TV antiga)', async () => {
+  const dir = fakeWeb('const big = 10n; console.log(big);\n'); // BigInt: o esbuild só avisa
+  await assert.rejects(buildLegacyJs(dir), /Big integer/);
+});
+
+test('o tv.js de verdade converte', async () => {
+  const js = await buildLegacyJs(webRoot);
+  assert.ok(!ASYNC_FN.test(js), 'sobrou função async');
+  assert.ok(!js.includes('?.'));
 });
