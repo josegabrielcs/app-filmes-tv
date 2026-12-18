@@ -14,6 +14,13 @@ const KEY_INFO = 457;   // lista: último filme visto; filme: mostra o tempo
 const KEY_REWIND = 412; // lista: capa anterior
 const KEY_FORWARD = 417; // lista: próxima capa
 const KEY_PLAY = 415;   // lista: abre o popup; popup: assiste
+const KEY_PAUSE = 19;
+const KEY_PLAY_PAUSE = 463;
+// ⏪ ⏩ ▶ ⏸ no filme: na TV Samsung o navegador cuida deles sozinho no <video> e eles só chegam no
+// keyup; no Opera das TVs (Chrome 49) chegam no keydown e o navegador não faz nada, então a página faz.
+const MOVIE_MEDIA_KEYS = [KEY_REWIND, KEY_FORWARD, KEY_PLAY, KEY_PAUSE, KEY_PLAY_PAUSE];
+const SEEK_STEP = 10; // segundos, como os pulos do celular
+const INTRO_MS = 5000; // ao começar um filme, a faixa de baixo com as teclas fica à vista
 const STATUS_EVERY_MS = 5000;
 
 const $ = id => document.getElementById(id);
@@ -356,7 +363,7 @@ function load(cmd) {
   endTune(true);
   current = {
     movieId: cmd.movieId, subtitleId: null, offset: cmd.offset || 0, cues: [], cuesUpTo: Infinity,
-    ready: false, pendingStart: cmd.startAt || 0,
+    ready: false, pendingStart: cmd.startAt || 0, intro: true,
   };
   subtitleOptions = null;
   closeSubMenu();
@@ -398,6 +405,7 @@ function stopMovie() {
   video.load();
   subtitleEl.textContent = '';
   peekUntil = 0;
+  introUntil = 0;
   updatePausedBar(); // sem filme: esconde a faixa e devolve a legenda
   showList();
 }
@@ -431,14 +439,31 @@ setInterval(() => { if (current && !video.paused) sendStatus(); }, STATUS_EVERY_
 
 let peekUntil = 0;
 let peekTimer = 0;
+let introUntil = 0;
 
-/** Faixa de baixo: aparece com o filme pausado, ou por 5 s (só nome e tempo) ao apertar o Info. */
+// Começou a tocar um filme novo: a faixa de baixo, com as teclas, aparece por 5 s.
+video.addEventListener('playing', () => {
+  if (!current || !current.intro) return;
+  current.intro = false;
+  introUntil = Date.now() + INTRO_MS;
+  updatePausedBar();
+  clearTimeout(peekTimer);
+  peekTimer = setTimeout(updatePausedBar, INTRO_MS + 100);
+});
+
+/**
+ * Faixa de baixo: aparece com o filme pausado; por 5 s ao começar um filme (com as teclas, sem o
+ * "Pausado"); ou por 5 s (só nome e tempo) ao apertar o Info ou pular.
+ */
 function updatePausedBar() {
   const paused = !!current && video.paused;
-  const peek = !!current && !paused && Date.now() < peekUntil;
+  const intro = !!current && !paused && Date.now() < introUntil;
+  const peek = !!current && !paused && !intro && Date.now() < peekUntil;
   const bar = $('paused-bar');
-  bar.hidden = !(paused || peek);
+  bar.hidden = !(paused || intro || peek);
   bar.classList.toggle('peek', peek);
+  bar.classList.toggle('intro', intro);
+  $('pbar-play').textContent = paused ? 'Play' : 'Pausar';
   subtitleEl.style.visibility = bar.hidden ? '' : 'hidden'; // a legenda ficaria por baixo da faixa
   // Acertando o tempo, as teclas da faixa (verde Play, vermelho Legendas…) não valem: as do painel, sim.
   bar.classList.toggle('tuning', !!tune);
@@ -860,6 +885,7 @@ function tuneKey(k) {
 /** Info no filme: mostra a faixa de baixo (nome e tempo) por 5 s. */
 function showTime() {
   if (!current) return;
+  introUntil = 0;
   peekUntil = Date.now() + 5000;
   updatePausedBar();
   clearTimeout(peekTimer);
@@ -897,6 +923,11 @@ document.addEventListener('keydown', e => {
       tuneKey(k);
       return;
     }
+    if (MOVIE_MEDIA_KEYS.indexOf(k) >= 0) {
+      e.preventDefault();
+      if (!tune && $('sub-menu').hidden) movieMediaKey(k);
+      return;
+    }
     if (k === KEY_RED) { e.preventDefault(); subtitleKey(); }
     else if (!$('sub-menu').hidden && k === KEY_GREEN) { e.preventDefault(); confirmSubtitle(); }
     else if (!$('sub-menu').hidden && (k === KEY_YELLOW || k === KEY_STOP)) { e.preventDefault(); backSubMenu(); }
@@ -910,6 +941,18 @@ document.addEventListener('keydown', e => {
   else if (k === KEY_GREEN) { e.preventDefault(); openSelected(); }
   else if (k === KEY_INFO) { e.preventDefault(); select(Math.max(0, lastWatchedIndex(movies))); }
 });
+
+/** ⏪ ⏩ pulam 10 s (e mostram o tempo); ▶ e ⏯ tocam ou pausam (o controle pode ter um botão só); ⏸ pausa. */
+function movieMediaKey(k) {
+  if (k === KEY_FORWARD || k === KEY_REWIND) {
+    if (!current.ready) return;
+    const dur = isFinite(video.duration) ? video.duration : Infinity;
+    video.currentTime = Math.max(0, Math.min(dur - 1, video.currentTime + (k === KEY_FORWARD ? SEEK_STEP : -SEEK_STEP)));
+    showTime();
+  } else if (k === KEY_PAUSE) video.pause();
+  else if (video.paused) playVideo();
+  else video.pause();
+}
 
 /** Verde ou ▶ na lista: abre o filme destacado (sem destaque, destaca o primeiro). */
 /** Destaque pendente da volta de um filme (sel = -2): resolve agora. */
@@ -970,7 +1013,7 @@ video.addEventListener('play', () => { if (!$('sub-menu').hidden) closeSubMenu(f
 document.addEventListener('fullscreenchange', updateFullscreenHint);
 document.addEventListener('webkitfullscreenchange', updateFullscreenHint);
 $('btn-subs').addEventListener('click', e => openSubMenu(cursorAt(e)));
-$('btn-play').addEventListener('click', () => playVideo());
+$('btn-play').addEventListener('click', () => { if (video.paused) playVideo(); else video.pause(); });
 $('btn-fs').addEventListener('click', toggleFullscreen);
 // Sem os controles nativos: clicar no vídeo toca/pausa, e clicar na barra pula para aquele ponto.
 video.addEventListener('click', () => {

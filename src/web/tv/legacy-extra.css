@@ -2,9 +2,9 @@
    arquivo, no fim do legacy.css gerado pelo servidor (src/server/legacy.js). A TV moderna não o baixa.
    Medidas com --u = 1vh, como no tema. */
 
-/* Grade de capas: 5 por linha em flexbox. A margem negativa deixa a grade 2.2vh mais larga,
-   e 5 × (20% − 2.2vh + 2.2vh de margem) somam exatamente essa largura. */
-.grid { display: flex; flex-wrap: wrap; margin-right: -2.2vh; }
+/* Grade de capas: 5 por linha em flexbox. A grade fica 2.2vh mais larga (margem negativa, no fim
+   deste arquivo), e 5 × (20% − 2.2vh + 2.2vh de margem) somam exatamente essa largura. */
+.grid { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; }
 .grid > li { width: calc(20% - 2.2vh); margin: 0 2.2vh 4.5vh 0; }
 
 /* Popup do filme: capa à esquerda, texto e botões à direita */
@@ -23,6 +23,14 @@
 .sub-hint > * + * { margin-left: 3vh; }
 .tune-keys > * { margin: 0 .8vh 1.6vh; }
 
-/* Sem sticky: o título rola junto com a grade (scrollIntoView alinha a capa ao topo, e o título
-   fixo a cobriria). */
-.list-top { position: static; }
+/* Sem sticky: título e teclas ficam fixos porque quem rola é só a grade. A grade ganha 1.5vh de folga
+   em volta (com margem negativa igual) para a borda azul da capa não ser cortada pela caixa que rola;
+   o destaque rola só o necessário (scrollIntoView em legacy-polyfills.js). */
+#list-screen { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.list-top { position: static; flex: none; margin-bottom: 0; }
+#list-empty { flex: none; }
+.grid {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  margin: 0 -3.7vh 0 -1.5vh; /* -3.7 = -2.2 (última coluna, acima) - 1.5 (folga) */
+  padding: 2vh 1.5vh 5vh;
+}
