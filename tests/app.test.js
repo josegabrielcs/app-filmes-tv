@@ -402,3 +402,21 @@ test('fontes têm cache longo', async () => {
     assert.match(res.headers.get('cache-control'), /max-age=31536000/);
   } finally { await t.close(); }
 });
+
+test('diagnóstico da TV: /api/diag anota a mensagem no log (cortada em 500 caracteres)', async () => {
+  const t = await setup();
+  const logged = [];
+  const orig = console.log;
+  console.log = (...a) => logged.push(a.join(' '));
+  try {
+    const res = await fetch(t.base + '/api/diag?m=' + encodeURIComponent('tecla ↓ 403' + 'x'.repeat(600)));
+    assert.equal(res.status, 204);
+    const line = logged.find(l => l.startsWith('Diagnóstico da TV:'));
+    assert.ok(line, 'não anotou: ' + JSON.stringify(logged));
+    assert.ok(line.includes('tecla ↓ 403'));
+    assert.ok(line.length < 540);
+  } finally {
+    console.log = orig;
+    await t.close();
+  }
+});

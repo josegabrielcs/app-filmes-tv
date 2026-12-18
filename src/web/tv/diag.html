@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Diagnóstico</title>
+<style>
+  body { background: #23282e; color: #f2f4f5; font: 28px sans-serif; padding: 40px; }
+  li { margin: 8px 0; }
+  .sim { color: #8fe388; } .nao { color: #ff7b72; }
+</style>
+</head>
+<body>
+<h1>Diagnóstico do navegador da TV</h1>
+<ul id="out"></ul>
+<script>
+  // ES5 puro de propósito: precisa rodar em qualquer navegador.
+  var out = document.getElementById('out');
+  // Manda ao notebook (aparece no log do servidor, "Diagnóstico da TV: ...").
+  function manda(m) {
+    var r = new XMLHttpRequest();
+    r.open('GET', '/api/diag?m=' + encodeURIComponent(m));
+    r.send();
+  }
+  var faltam = [];
+  function linha(nome, ok) {
+    if (!ok) faltam.push(nome);
+    var li = document.createElement('li');
+    li.innerHTML = nome + ': <b class="' + (ok ? 'sim">sim' : 'nao">NÃO') + '</b>';
+    out.appendChild(li);
+  }
+  function testa(codigo) { try { new Function(codigo); return true; } catch (e) { return false; } }
+  var ua = document.createElement('li');
+  ua.textContent = 'Navegador: ' + navigator.userAgent;
+  out.appendChild(ua);
+  linha('script type="module"', 'noModule' in document.createElement('script'));
+  linha('async/await', testa('async function f(){ await 1; }'));
+  linha('setas => e let/const', testa('let a = () => 1; const b = 2;'));
+  linha('spread em objeto {...o}', testa('var o = {}; var p = {...o};'));
+  linha('?. e ??', testa('var o = {}; o?.a ?? 1;'));
+  linha('fetch', typeof window.fetch === 'function');
+  linha('Promise', typeof window.Promise === 'function');
+  linha('CSS grid', window.CSS && CSS.supports && CSS.supports('display', 'grid'));
+  linha('CSS variáveis', window.CSS && CSS.supports && CSS.supports('--x', '0'));
+  linha('EventSource', typeof window.EventSource === 'function');
+  linha('WebSocket', typeof window.WebSocket === 'function');
+  linha('class', testa('class A { m() {} }'));
+  linha('function* (geradores)', testa('function* g(){ yield 1; }'));
+  linha('desestruturação', testa('var { a, b } = { a: 1 }; var [c] = [1];'));
+  linha('parâmetro padrão', testa('function f(a = 1) { return a; }'));
+  linha('`texto ${x}`', testa('var x = 1; var t = `a${x}`;'));
+  linha('for...of', testa('for (var x of [1]) {}'));
+  linha('Object.assign', typeof Object.assign === 'function');
+  linha('Array.from', typeof Array.from === 'function');
+  linha('[].includes', typeof [].includes === 'function');
+  linha('Map e Set', typeof window.Map === 'function' && typeof window.Set === 'function');
+  linha('Element.closest', typeof document.body.closest === 'function');
+  linha('NodeList.forEach', typeof document.querySelectorAll('li').forEach === 'function');
+  linha('CSS position: sticky', window.CSS && CSS.supports && (CSS.supports('position', 'sticky') || CSS.supports('position', '-webkit-sticky')));
+  linha('CSS flex', window.CSS && CSS.supports && CSS.supports('display', 'flex'));
+  var v = document.createElement('video');
+  function toca(tipo) { var r = v.canPlayType(tipo); var li = document.createElement('li'); li.textContent = 'Vídeo ' + tipo + ': ' + (r || 'não'); out.appendChild(li); }
+  toca('video/mp4; codecs="avc1.640028, mp4a.40.2"');
+  toca('video/x-matroska');
+  toca('video/webm');
+  linha('Tela cheia', !!(v.requestFullscreen || v.webkitRequestFullscreen || v.webkitEnterFullscreen));
+  var av = document.createElement('li');
+  av.textContent = 'Versão: ' + navigator.appVersion + ' | tela ' + screen.width + 'x' + screen.height;
+  out.appendChild(av);
+  manda('navegador ' + navigator.userAgent + ' | tela ' + screen.width + 'x' + screen.height);
+  manda('falta: ' + (faltam.join(', ') || 'nada'));
+  manda('vídeo mp4 h264: ' + (v.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"') || 'não') +
+    ' | mkv: ' + (v.canPlayType('video/x-matroska') || 'não') + ' | webm: ' + (v.canPlayType('video/webm') || 'não'));
+
+  // Teste de reprodução: lista os filmes e toca o escolhido, contando o que aconteceu.
+  var xhr = new XMLHttpRequest();
+  xhr.open('GET', '/api/movies');
+  xhr.onload = function () {
+    var filmes = JSON.parse(xhr.responseText);
+    var box = document.getElementById('filmes');
+    for (var i = 0; i < filmes.length; i++) {
+      (function (f) {
+        var b = document.createElement('button');
+        b.textContent = f.title;
+        b.onclick = function () { tocar(f); };
+        box.appendChild(b);
+      })(filmes[i]);
+    }
+  };
+  xhr.send();
+  function tocar(f) {
+    var vid = document.getElementById('vid');
+    var st = document.getElementById('estado');
+    st.textContent = 'Carregando ' + f.title + '…';
+    vid.onerror = function () { st.textContent = f.title + ': ERRO ao tocar (código ' + (vid.error && vid.error.code) + ')'; manda('vídeo ' + st.textContent); };
+    vid.onplaying = function () { st.textContent = f.title + ': tocando, ' + vid.videoWidth + 'x' + vid.videoHeight + (vid.videoWidth ? '' : ' (sem imagem?)'); manda('vídeo ' + st.textContent); };
+    vid.src = '/media/' + f.id;
+    vid.play();
+  }
+</script>
+<h2>Teste de teclas</h2>
+<p>Aperte no controle: vermelho, verde, amarelo, azul, Info, ⏹, ⏪, ▶, ⏸, ⏩.</p>
+<p id="teclas" style="color:#62a0ea">(nenhuma ainda)</p>
+<script>
+  var vistas = [];
+  function anota(tipo) {
+    return function (e) {
+      var t = tipo + ' ' + e.keyCode + (e.key ? ' (' + e.key + ')' : '');
+      vistas.push(t);
+      manda('tecla ' + t);
+      document.getElementById('teclas').textContent = vistas.slice(-12).join(' · ');
+    };
+  }
+  document.addEventListener('keydown', anota('↓'));
+  document.addEventListener('keyup', anota('↑'));
+</script>
+<h2>Teste de vídeo</h2>
+<div id="filmes" style="display:block"></div>
+<p id="estado"></p>
+<video id="vid" width="640" height="360" style="background:#000"></video>
+<style> #filmes button { font-size: 26px; margin: 6px; padding: 10px 18px; } </style>
+</body>
+</html>

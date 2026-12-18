@@ -292,6 +292,12 @@ export async function createApp({ folders, progress, webRoot, posters = null, pr
         res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' });
         return res.end(qrSvg(addressInfo(req.socket.localPort).phone));
       }
+      // /tv/diag.html manda o que testou (recursos, teclas) para o log: dá para ler sem copiar da tela da TV.
+      if (req.method === 'GET' && parts.length === 2 && parts[1] === 'diag') {
+        console.log('Diagnóstico da TV:', String(url.searchParams.get('m') || '').slice(0, 500));
+        res.writeHead(204);
+        return res.end();
+      }
       if (req.method === 'GET' && parts.length === 2 && parts[1] === 'movies') {
         if (Date.now() - lastScan > RESCAN_AFTER_MS) await rescan();
         return sendJson(res, 200, movies.map(movieJson));
