@@ -1,0 +1,28 @@
+/* Só a TV com navegador antigo (Chrome 49, sem grid, sem gap no flex, sem sticky) carrega este
+   arquivo, no fim do legacy.css gerado pelo servidor (src/server/legacy.js). A TV moderna não o baixa.
+   Medidas com --u = 1vh, como no tema. */
+
+/* Grade de capas: 5 por linha em flexbox. A margem negativa deixa a grade 2.2vh mais larga,
+   e 5 × (20% − 2.2vh + 2.2vh de margem) somam exatamente essa largura. */
+.grid { display: flex; flex-wrap: wrap; margin-right: -2.2vh; }
+.grid > li { width: calc(20% - 2.2vh); margin: 0 2.2vh 4.5vh 0; }
+
+/* Popup do filme: capa à esquerda, texto e botões à direita */
+.box { display: flex; }
+.box > * + * { margin-left: 5vh; }
+.box > :last-child { flex: 1; min-width: 0; }
+
+/* gap das linhas flex vira margem entre irmãos */
+.theme-actions > * + * { margin-left: 1.6vh; }
+.theme-keys > * + * { margin-left: 3vh; }
+.box .meta > * + * { margin-left: 4vh; }
+.acts > * + * { margin-top: 1.8vh; }
+.pbar-in > * + * { margin-top: 2vh; }
+.pbar-state > * + * { margin-left: 1.2vh; }
+.pbar-keys > * + * { margin-left: 1.6vh; }
+.sub-hint > * + * { margin-left: 3vh; }
+.tune-keys > * { margin: 0 .8vh 1.6vh; }
+
+/* Sem sticky: o título rola junto com a grade (scrollIntoView alinha a capa ao topo, e o título
+   fixo a cobriria). */
+.list-top { position: static; }
