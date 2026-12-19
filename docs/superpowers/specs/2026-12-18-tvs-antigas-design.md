@@ -64,3 +64,11 @@ O usuário perguntou do peso. A conversão roda ao ligar, leva décimos de segun
 - Detalhes do `legacy-extra.css`, como as margens e a altura do topo fixo.
 - `scrollIntoView({ block: 'nearest' })`: no Chrome 49 o argumento vira `true` (alinha ao topo). Ajustar se ficar ruim no teste.
 - Teclas: resolvido pelo teste de 2026-12-18. Na TV nova chegam as coloridas 403–406, ⏪ 412, ▶ 415 e ⏩ 417, com os mesmos códigos da TV do usuário e também no keydown. Chegam ainda ⏮ 424 e ⏭ 425, que o app não usa. O controle não tem Info, e ⏹/⏸ não chegaram. O amarelo já sai do filme, então o mapa de teclas não muda. Os pulos ⏪⏩ dentro do filme, que na TV do usuário o navegador faz sozinho no `<video>`, só se conferem no teste manual. Se não funcionarem, é outro passo.
+
+## Acréscimo de 2026-12-19: Chrome 25
+
+Apareceu uma TV Samsung de 2013 (Chrome 25). Os filmes MP4 tocam nela (`/tv/diag.html`), então a mesma conversão foi estendida em vez de criar outra página:
+
+- JS: depois do esbuild, o TypeScript leva o resultado a ES5. Promise, fetch e `Element.closest` entram em `legacy-polyfills.js`.
+- CSS: vh vira rem (antes do Chrome 34 o vh não vale em bordas, sombras e `calc()`); flex, `calc()` e gradiente ganham a forma com `-webkit-`.
+- Classe `antiga` (sem flex sem prefixo): a página inteira rola, porque ⏪ ⏩ do controle só rolam a página, e as dicas de teclas saem, porque as teclas não chegam.

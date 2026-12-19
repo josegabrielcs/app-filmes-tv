@@ -1,4 +1,4 @@
-/* Só a TV com navegador antigo (Chrome 49, sem grid, sem gap no flex, sem sticky) carrega este
+/* Só as TVs com navegador antigo (Chrome 25 a 49, sem grid, sem gap no flex, sem sticky) carrega este
    arquivo, no fim do legacy.css gerado pelo servidor (src/server/legacy.js). A TV moderna não o baixa.
    Medidas com --u = 1vh, como no tema. */
 
@@ -34,3 +34,14 @@
   margin: 0 -3.7vh 0 -1.5vh; /* -3.7 = -2.2 (última coluna, acima) - 1.5 (folga) */
   padding: 2vh 1.5vh 5vh;
 }
+
+/* ---------- Chrome 25 (TV Samsung de 2013) ----------
+   Classe posta por legacy-polyfills.js. Lá as teclas não chegam à página: ⏪ ⏩ do controle rolam a
+   página inteira, então a lista não rola numa caixa própria, e as dicas de teclas saem. */
+.antiga, .antiga body { height: auto; min-height: 100%; }
+.antiga body { overflow-x: hidden; overflow-y: auto; background: var(--bg); }
+.antiga #list-screen { display: block; height: auto; overflow: visible; }
+.antiga .grid { display: block; overflow: visible; margin: 0; padding: 2vh 0 5vh; }
+.antiga .grid > li { display: inline-block; vertical-align: top; width: 17.8%; margin: 0 2% 4.5vh 0; }
+.antiga .key, .antiga .theme-keys, .antiga .sub-hint { display: none; }
+.antiga .drawn { background: -webkit-radial-gradient(50% 18%, circle, var(--panel2), var(--panel) 62%); }

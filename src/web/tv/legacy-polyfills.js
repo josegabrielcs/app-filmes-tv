@@ -1,4 +1,4 @@
-// Só para a TV antiga (Chrome 49); entra na frente de tv.legacy.js (src/server/legacy.js).
+// Só para as TVs antigas (do Chrome 25 ao 49); entra na frente de tv.legacy.js (src/server/legacy.js).
 // ES5 de propósito. Cada complemento só entra se faltar.
 if (!String.prototype.padStart) {
   String.prototype.padStart = function (len, fill) {
@@ -41,3 +41,99 @@ if (typeof Element !== 'undefined') (function () {
     else if (r.bottom > b.bottom - gap) box.scrollTop += r.bottom - (b.bottom - gap);
   };
 })();
+
+// ---------- Chrome 25 (TV Samsung de 2013) ----------
+
+// Sem flex sem prefixo é um navegador desses: a página rola inteira e as teclas não chegam a ela
+// (regras .antiga em legacy-extra.css).
+if (typeof document !== 'undefined' && document.documentElement && !('flex' in document.documentElement.style)) {
+  document.documentElement.className += ' antiga';
+}
+if (typeof Element !== 'undefined' && !Element.prototype.closest) {
+  Element.prototype.closest = function (selector) {
+    var matches = this.matches || this.webkitMatchesSelector;
+    for (var el = this; el && el.nodeType === 1; el = el.parentNode) if (matches.call(el, selector)) return el;
+    return null;
+  };
+}
+// style.transform sem prefixo: só no Chrome 36.
+if (typeof document !== 'undefined' && document.documentElement && typeof CSSStyleDeclaration !== 'undefined' &&
+    !('transform' in document.documentElement.style)) {
+  Object.defineProperty(CSSStyleDeclaration.prototype, 'transform', {
+    configurable: true,
+    get: function () { return this.webkitTransform; },
+    set: function (v) { this.webkitTransform = v; }
+  });
+}
+// Promise (Chrome 32): o que a página usa — new Promise, then, catch, resolve e reject.
+if (typeof Promise === 'undefined') (function () {
+  function P(executor) {
+    this._state = 0; // 0 esperando, 1 cumprida, 2 rejeitada
+    this._value = undefined;
+    this._waiting = [];
+    run(this, executor);
+  }
+  function run(p, executor) {
+    var done = false;
+    function once(f) { return function (v) { if (!done) { done = true; f(p, v); } }; }
+    var fail = once(reject);
+    try { executor(once(resolve), fail); } catch (e) { fail(e); }
+  }
+  function resolve(p, v) {
+    if (v === p) return reject(p, new TypeError('promessa que espera por ela mesma'));
+    var then;
+    if (v && (typeof v === 'object' || typeof v === 'function')) {
+      try { then = v.then; } catch (e) { return reject(p, e); }
+      if (typeof then === 'function') return run(p, function (ok, no) { then.call(v, ok, no); });
+    }
+    settle(p, 1, v);
+  }
+  function reject(p, e) { settle(p, 2, e); }
+  function settle(p, state, value) {
+    p._state = state;
+    p._value = value;
+    var waiting = p._waiting;
+    p._waiting = [];
+    for (var i = 0; i < waiting.length; i++) later(p, waiting[i]);
+  }
+  function later(p, w) {
+    setTimeout(function () {
+      var f = p._state === 1 ? w.ok : w.no;
+      if (typeof f !== 'function') return p._state === 1 ? w.resolve(p._value) : w.reject(p._value);
+      var v;
+      try { v = f(p._value); } catch (e) { return w.reject(e); }
+      w.resolve(v);
+    }, 0);
+  }
+  P.prototype.then = function (ok, no) {
+    var self = this;
+    return new P(function (res, rej) {
+      var w = { ok: ok, no: no, resolve: res, reject: rej };
+      if (self._state) later(self, w); else self._waiting.push(w);
+    });
+  };
+  P.prototype['catch'] = function (no) { return this.then(undefined, no); };
+  P.resolve = function (v) { return v instanceof P ? v : new P(function (res) { res(v); }); };
+  P.reject = function (e) { return new P(function (_, rej) { rej(e); }); };
+  window.Promise = P;
+})();
+// fetch (Chrome 42): o que a página usa — method, ok, status, headers.get, text e json.
+if (typeof window !== 'undefined' && !window.fetch) {
+  window.fetch = function (url, opts) {
+    return new Promise(function (resolve, reject) {
+      var r = new XMLHttpRequest();
+      r.open((opts && opts.method) || 'GET', url);
+      r.onload = function () {
+        resolve({
+          ok: r.status >= 200 && r.status < 300,
+          status: r.status,
+          headers: { get: function (name) { return r.getResponseHeader(name); } },
+          text: function () { return Promise.resolve(r.responseText); },
+          json: function () { return new Promise(function (ok) { ok(JSON.parse(r.responseText)); }); }
+        });
+      };
+      r.onerror = function () { reject(new TypeError('sem conexão')); };
+      r.send();
+    });
+  };
+}

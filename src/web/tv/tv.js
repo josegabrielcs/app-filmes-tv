@@ -256,6 +256,8 @@ function showList() {
   if (sel >= 0 && lastMovieId) sel = -2;
   $('movie-screen').hidden = true;
   $('list-screen').hidden = false;
+  // Na TV de 2013 (legacy-polyfills.js) quem rola é a página, e em tela cheia ela pode não rolar.
+  if (document.documentElement.classList.contains('antiga')) exitFullscreen();
   loadMovies();
 }
 

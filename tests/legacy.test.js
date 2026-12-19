@@ -5,6 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import vm from 'node:vm';
+import * as esbuild from 'esbuild';
+import ts from 'typescript';
 import { buildLegacyCss, buildLegacyJs, prepareLegacy } from '../src/server/legacy.js';
 
 const webRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'web');
@@ -25,7 +27,7 @@ const read = rel => fs.readFileSync(path.join(webRoot, rel), 'utf8');
 test('buildLegacyCss troca var() pelos valores do :root', () => {
   const css = buildLegacyCss(':root { --bg: #23282e; --u: 1vh; }', '.a { color: var(--bg); gap: calc(2 * var(--u)); }', '');
   assert.ok(css.includes('color: #23282e'));
-  assert.ok(css.includes('calc(2 * 1vh)'));
+  assert.ok(css.includes('gap: 0.2rem'));
   assert.ok(!css.includes('var('));
 });
 
@@ -47,7 +49,7 @@ test('buildLegacyCss troca :focus-visible por :focus', () => {
 test('buildLegacyCss troca inset: 0 e preserva box-shadow inset', () => {
   const css = buildLegacyCss(':root {}', '#m { position: fixed; inset: 0; }\n.b { box-shadow: inset 0 0 0 .3vh red; }', '');
   assert.ok(css.includes('top: 0; right: 0; bottom: 0; left: 0;'));
-  assert.ok(css.includes('box-shadow: inset 0 0 0 .3vh red;'));
+  assert.ok(css.includes('box-shadow: inset 0 0 0 0.03rem red;'));
 });
 
 test('buildLegacyCss junta na ordem tema, tv, extra', () => {
@@ -151,4 +153,76 @@ test('prepareLegacy gera de novo quando o próprio conversor muda', async () => 
   fs.writeFileSync(converterFile, '// versão 2\n');
   const r = await prepareLegacy({ webRoot, cacheDir, converterFile });
   assert.ok(!r.css.includes('/*velho*/'));
+});
+
+// ---------- Chrome 25 (TV Samsung de 2013) ----------
+
+test('buildLegacyCss escreve também as formas do Chrome 25', () => {
+  const css = buildLegacyCss(':root {}', '.a { display: flex; align-items: center; width: calc(20% - 2vh); background: linear-gradient(180deg, red, blue); }', '');
+  for (const want of ['html { font-size: 10vh; }', 'display: -webkit-flex; display: flex', '-webkit-align-items: center; align-items: center',
+    'width: -webkit-calc(20% - 0.2rem); width: calc(20% - 0.2rem)', '-webkit-linear-gradient(top, red, blue); background: linear-gradient(180deg']) {
+    assert.ok(css.includes(want), 'falta ' + want);
+  }
+});
+
+test('o CSS de verdade só usa vh no tamanho da letra do html', () => {
+  const css = buildLegacyCss(read('shared/theme.css'), read('tv/tv.css'), read('tv/legacy-extra.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.equal((css.match(/[\d.]vh/g) || []).length, 1);
+});
+
+test('o tv.js de verdade sai em ES5', async () => {
+  const js = await buildLegacyJs(webRoot);
+  // O esbuild recusa let, const, class, desestruturação e geradores quando o alvo é ES5.
+  await esbuild.transform(js, { target: 'es5' });
+  const ast = ts.createSourceFile('x.js', js, ts.ScriptTarget.ES2020, true);
+  const modern = [];
+  (function walk(n) {
+    if (ts.isArrowFunction(n) || ts.isTemplateExpression(n) || ts.isNoSubstitutionTemplateLiteral(n) ||
+      ts.isShorthandPropertyAssignment(n) || ts.isMethodDeclaration(n) || ts.isForOfStatement(n) || ts.isSpreadElement(n)) modern.push(n.getText().slice(0, 60));
+    ts.forEachChild(n, walk);
+  })(ast);
+  assert.deepEqual(modern, []);
+});
+
+/** Roda os complementos num navegador de mentira sem Promise nem fetch. */
+function oldWindow(xhr) {
+  const window = {};
+  const ctx = vm.createContext({ window, setTimeout, XMLHttpRequest: xhr, JSON });
+  vm.runInContext('delete globalThis.Promise;', ctx);
+  vm.runInContext(read('tv/legacy-polyfills.js').replace('window.Promise = P;', 'window.Promise = P; globalThis.Promise = P;'), ctx);
+  return window;
+}
+
+test('Promise dos complementos: encadeia, rejeita e espera outra promessa', async () => {
+  const { Promise: P } = oldWindow();
+  const run = p => new Promise((ok, no) => p.then(ok, no));
+  assert.equal(await run(P.resolve(1).then(v => P.resolve(v + 1)).then(v => v * 10)), 20);
+  assert.equal(await run(P.reject(new Error('x')).then(() => 'não').catch(e => e.message)), 'x');
+  assert.equal(await run(new P(() => { throw new Error('y'); }).catch(e => e.message)), 'y');
+  await assert.rejects(run(P.resolve(1).then(() => { throw new Error('z'); })), /z/);
+});
+
+test('fetch dos complementos: json, status, cabeçalhos e erro', async () => {
+  let opened;
+  class Xhr {
+    open(method, url) { opened = [method, url]; this.url = url; }
+    getResponseHeader(n) { return n === 'X-A' ? '1' : null; }
+    send() {
+      setTimeout(() => {
+        if (this.url === '/caiu') return this.onerror();
+        this.status = this.url === '/nada' ? 404 : 200;
+        this.responseText = '[1,2]';
+        this.onload();
+      }, 0);
+    }
+  }
+  const w = oldWindow(Xhr);
+  const run = p => new Promise((ok, no) => p.then(ok, no));
+  const res = await run(w.fetch('/api', { method: 'POST' }));
+  assert.deepEqual(opened, ['POST', '/api']);
+  assert.equal(res.ok, true);
+  assert.equal(res.headers.get('X-A'), '1');
+  assert.equal(JSON.stringify(await run(res.json())), '[1,2]');
+  assert.equal((await run(w.fetch('/nada'))).ok, false);
+  await assert.rejects(run(w.fetch('/caiu')));
 });
