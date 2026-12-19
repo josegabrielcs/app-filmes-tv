@@ -44,6 +44,22 @@ Fatos que limitam as opções:
 | Funcionar com a tampa fechada | baixo | Conversa de 2026-12-06: hoje o XFCE suspende o notebook ao fechar a tampa na bateria (`lid-action-on-battery` = 1); na tomada não há valor gravado (vale o padrão do XFCE, a confirmar fechando a tampa com um filme tocando). Suspenso, o servidor para e o filme trava. Ideia preferida: o ícone "Filmes na TV" troca a ação da tampa para "desligar a tela" ao ligar o app e devolve a anterior ao desligar (`xfconf-query -c xfce4-power-manager`, em `deploy/filmes-tv-toggle.sh`). A outra opção, mudar de vez nas configurações de energia, vale também fora do app. Para discutir depois. |
 | (ideia original) Legendas "como o VLC" | alto | Tirar as falas dos mesmos pedaços do MKV que o notebook já manda para a TV, sem ler o arquivo de novo. Exige ler o formato MKV no servidor. |
 
+## Escolher melhor a tela de cada TV (guardada em 2026-12-19)
+
+**Como é hoje:** o navegador escolhe sozinho ao abrir a página. Se conhece `<script type="module">`, recebe a página original; se não, a versão convertida (`tv.legacy.js` e `legacy.css`). Dentro da convertida, sem `flex` sem prefixo, o `<html>` ganha a classe `antiga` (a página inteira rola e as dicas de teclas somem).
+
+**O problema:** a escolha adivinha uma coisa a partir de outra. Não ter `flex` não diz se as teclas coloridas chegam à página, nem como ela deve rolar. E uma TV com módulos, mas sem algum recurso que a página usa, recebe a original e pode falhar sem aviso.
+
+**Caminhos possíveis** (dá para combinar):
+
+1. **Separar as decisões:** uma marca para cada coisa (teclas, rolagem, visual), em vez de uma só, `antiga`.
+2. **Teclas pelo uso:** começar sem as dicas e mostrá-las quando a primeira tecla colorida chegar, guardando isso na TV.
+3. **Testar os recursos que a página usa**, e não só módulos, para decidir entre a original e a convertida.
+4. **Escolha manual:** uma opção na TV ("a tela está estranha?") para trocar de versão, guardada naquela TV.
+5. **Perfil por TV no servidor:** reconhecer a TV pelo navegador (user agent) e guardar o que funciona nela, a partir do `/tv/diag.html`. É o mais completo e o que dá mais manutenção.
+
+Sugestão do Claude para começar: 1 e 2, que resolvem o ponto fraco já conhecido com pouco esforço. A 4 serviria de saída para TVs desconhecidas.
+
 ## Notas de rede (dúvidas já respondidas)
 
 - O IP é dado pelo roteador, não pela TV. Na mesma casa ele quase nunca muda. Se mudar, a notificação do ícone mostra o atual, pois ela lê o IP na hora.
