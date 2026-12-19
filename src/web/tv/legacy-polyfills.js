@@ -65,6 +65,19 @@ if (typeof document !== 'undefined' && document.documentElement && typeof CSSSty
     set: function (v) { this.webkitTransform = v; }
   });
 }
+if (!Number.isFinite) Number.isFinite = function (v) { return typeof v === 'number' && isFinite(v); };
+// classList.toggle(classe, ligar): o WebKit antigo ignora o segundo argumento e só alterna.
+if (typeof document !== 'undefined' && document.createElement && typeof DOMTokenList !== 'undefined') (function () {
+  var el = document.createElement('i');
+  el.classList.toggle('a', false);
+  if (!el.classList.contains('a')) return;
+  var original = DOMTokenList.prototype.toggle;
+  DOMTokenList.prototype.toggle = function (name, on) {
+    if (arguments.length < 2) return original.call(this, name);
+    if (on) this.add(name); else this.remove(name);
+    return !!on;
+  };
+})();
 // Promise (Chrome 32): o que a página usa — new Promise, then, catch, resolve e reject.
 if (typeof Promise === 'undefined') (function () {
   function P(executor) {
@@ -94,6 +107,9 @@ if (typeof Promise === 'undefined') (function () {
     p._value = value;
     var waiting = p._waiting;
     p._waiting = [];
+    if (state === 2) setTimeout(function () { // ninguém tratou: avisa como um erro comum (vai para o log do notebook)
+      if (!p._handled && window.onerror) window.onerror('promessa: ' + value + ' ' + ((value && value.stack) || ''), '', (value && value.line) || 0);
+    }, 0);
     for (var i = 0; i < waiting.length; i++) later(p, waiting[i]);
   }
   function later(p, w) {
@@ -107,6 +123,7 @@ if (typeof Promise === 'undefined') (function () {
   }
   P.prototype.then = function (ok, no) {
     var self = this;
+    self._handled = true;
     return new P(function (res, rej) {
       var w = { ok: ok, no: no, resolve: res, reject: rej };
       if (self._state) later(self, w); else self._waiting.push(w);
@@ -136,4 +153,7 @@ if (typeof window !== 'undefined' && !window.fetch) {
       r.send();
     });
   };
+}
+if (typeof window !== 'undefined' && !window.requestAnimationFrame) {
+  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (f) { return setTimeout(function () { f(Date.now()); }, 50); };
 }

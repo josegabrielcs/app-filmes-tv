@@ -226,3 +226,17 @@ test('fetch dos complementos: json, status, cabeçalhos e erro', async () => {
   assert.equal((await run(w.fetch('/nada'))).ok, false);
   await assert.rejects(run(w.fetch('/caiu')));
 });
+
+test('complementos: Number.isFinite, e promessa sem tratamento vai para window.onerror', async () => {
+  const ctx = vm.createContext({ window: {}, setTimeout });
+  vm.runInContext('delete globalThis.Promise; delete Number.isFinite;', ctx);
+  vm.runInContext(read('tv/legacy-polyfills.js'), ctx);
+  assert.equal(vm.runInContext('Number.isFinite(1) && !Number.isFinite("1") && !Number.isFinite(1 / 0)', ctx), true);
+  const seen = [];
+  ctx.window.onerror = m => seen.push(m);
+  ctx.window.Promise.reject('solta');
+  ctx.window.Promise.reject('tratada').catch(() => {});
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(seen.length, 1);
+  assert.match(seen[0], /solta/);
+});

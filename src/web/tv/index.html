@@ -8,6 +8,29 @@
 <link rel="stylesheet" href="/tv/tv.css">
 <!-- Navegador antigo (sem módulo, ex.: Opera das TVs com Chrome 49): o CSS convertido pelo servidor. -->
 <script>if (!('noModule' in document.createElement('script'))) document.write('<link rel="stylesheet" href="/tv/legacy.css">');</script>
+<!-- Só nele: erros e um resumo da tela vão para o log do notebook ("Diagnóstico da TV"), porque lá não há console. -->
+<script>
+if (!('noModule' in document.createElement('script'))) (function () {
+  function manda(m) {
+    var r = new XMLHttpRequest();
+    r.open('GET', '/api/diag?m=' + encodeURIComponent(m) + '&t=' + new Date().getTime());
+    r.send();
+  }
+  var erros = 0;
+  window.onerror = function (msg, arquivo, linha) { if (erros++ < 5) manda('ERRO ' + msg + ' em ' + arquivo + ':' + linha); };
+  function caixa(seletor) {
+    var el = document.querySelector(seletor);
+    if (!el) return seletor + ' não existe';
+    var r = el.getBoundingClientRect();
+    return seletor + ' ' + [r.left, r.top, r.width, r.height].map(Math.round).join(',') + ' ' + getComputedStyle(el).display;
+  }
+  setTimeout(function () {
+    manda('página: ' + document.querySelectorAll('.card').length + ' capas | html "' + document.documentElement.className + '" letra ' +
+      getComputedStyle(document.documentElement).fontSize + ' | janela ' + window.innerWidth + 'x' + window.innerHeight + ' | ' +
+      ['#list-screen', '.theme-head', '#list-empty', '.grid', '.grid li', '.card', '.art'].map(caixa).join(' | '));
+  }, 5000);
+})();
+</script>
 </head>
 <body>
 <div id="conn" class="conn" hidden>Sem conexão com o notebook… tentando de novo</div>
